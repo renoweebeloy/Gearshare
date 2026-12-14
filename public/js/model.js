@@ -1,10 +1,16 @@
 import { validateGearInput, computeRentalBreakdown, computeReturnDate } from './logic.js';
 
+const CLOUD_DB_URL = 'https://gearshare-sync-default-rtdb.asia-southeast1.firebasedatabase.app';
+
 const AUTH_STORAGE_KEY = 'gearshare_auth_v1';
 const DEMO_GEARS_KEY = 'gearshare_demo_gears_v1';
 const DEMO_USERS_KEY = 'gearshare_demo_users_v1';
 
+const HAS_CLOUD_SYNC =
+  CLOUD_DB_URL.startsWith('https://') && !CLOUD_DB_URL.includes('PASTE_YOUR_FIREBASE_URL');
+
 const IS_STATIC_DEMO =
+  HAS_CLOUD_SYNC ||
   window.location.hostname.includes('github.io') ||
   window.location.port === '5500' ||
   window.location.port === '5501' ||
@@ -134,36 +140,6 @@ export function canManageGear(user, gear) {
   return String(gear.ownerId) === String(user.id);
 }
 
-function saveDemoUsers(users) {
-  localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(users));
-}
-
-function getDemoUsers() {
-  let users = [];
-  const saved = localStorage.getItem(DEMO_USERS_KEY);
-  if (saved) {
-    try {
-      users = JSON.parse(saved);
-      if (!Array.isArray(users)) users = [];
-    } catch {
-      users = [];
-    }
-  }
-
-  let updated = false;
-  for (const seedUser of SEED_DEMO_USERS) {
-    if (!users.some((u) => u.email === seedUser.email)) {
-      users.push(seedUser);
-      updated = true;
-    }
-  }
-
-  if (updated || !saved) {
-    saveDemoUsers(users);
-  }
-  return users;
-}
-
 function normalizeGear(item) {
   return {
     ...item,
@@ -177,7 +153,37 @@ function normalizeGear(item) {
   };
 }
 
-function getDemoGears() {
+// --- CLOUD (FIREBASE) STORAGE HELPERS ---
+async function cloudGet(path) {
+  const cleanBase = CLOUD_DB_URL.replace(/\/+$/, '');
+  const res = await fetch(`${cleanBase}/${path}.json`);
+  if (!res.ok) throw new Error(`Cloud sync read error (${res.status})`);
+  return res.json();
+}
+
+async function cloudPut(path, payload) {
+  const cleanBase = CLOUD_DB_URL.replace(/\/+$/, '');
+  const res = await fetch(`${cleanBase}/${path}.json`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error(`Cloud sync write error (${res.status})`);
+  return res.json();
+}
+
+async function fetchSyncedGears() {
+  if (HAS_CLOUD_SYNC) {
+    const data = await cloudGet('gears');
+    if (!data) {
+      const seeded = SEED_DEMO_GEARS.map(normalizeGear);
+      await cloudPut('gears', seeded);
+      return seeded;
+    }
+    const list = Array.isArray(data) ? data : Object.values(data);
+    return list.filter(Boolean).map(normalizeGear);
+  }
+
   const saved = localStorage.getItem(DEMO_GEARS_KEY);
   if (saved) {
     try {
@@ -190,8 +196,54 @@ function getDemoGears() {
   return SEED_DEMO_GEARS.map(normalizeGear);
 }
 
-function saveDemoGears(list) {
-  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(list));
+async function persistSyncedGears(list) {
+  const clean = list.map(normalizeGear);
+  if (HAS_CLOUD_SYNC) {
+    await cloudPut('gears', clean);
+  } else {
+    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(clean));
+  }
+}
+
+async function fetchSyncedUsers() {
+  let users = [];
+  if (HAS_CLOUD_SYNC) {
+    const data = await cloudGet('users');
+    if (data) {
+      users = (Array.isArray(data) ? data : Object.values(data)).filter(Boolean);
+    }
+  } else {
+    const saved = localStorage.getItem(DEMO_USERS_KEY);
+    if (saved) {
+      try {
+        users = JSON.parse(saved);
+        if (!Array.isArray(users)) users = [];
+      } catch {
+        users = [];
+      }
+    }
+  }
+
+  let updated = false;
+  for (const seedUser of SEED_DEMO_USERS) {
+    if (!users.some((u) => u.email === seedUser.email)) {
+      users.push(seedUser);
+      updated = true;
+    }
+  }
+
+  if (updated) {
+    await persistSyncedUsers(users);
+  }
+  return users;
+}
+
+async function persistSyncedUsers(users) {
+  if (HAS_CLOUD_SYNC) {
+    await cloudPut('users', users);
+  } else {
+    localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(users));
+  }
 }
 
 async function apiFetch(url, options = {}) {
@@ -246,7 +298,7 @@ export function computeSelectedEstimate() {
 
 export async function loadGears() {
   if (IS_STATIC_DEMO) {
-    state.gears = getDemoGears();
+    state.gears = await fetchSyncedGears();
   } else {
     const rows = await apiFetch('/api/gears');
     state.gears = rows.map(normalizeGear);
@@ -270,6 +322,7 @@ export async function createGear(rawInput) {
   const imageUrl = String(rawInput.imageUrl || '').trim() || './assets/camera-sample.jpg';
 
   if (IS_STATIC_DEMO) {
+    const latest = await fetchSyncedGears();
     const created = normalizeGear({
       id: Date.now(),
       ...clean,
@@ -278,8 +331,9 @@ export async function createGear(rawInput) {
       ownerName: state.currentUser.name,
       status: 'Available'
     });
-    state.gears.unshift(created);
-    saveDemoGears(state.gears);
+    latest.unshift(created);
+    await persistSyncedGears(latest);
+    state.gears = latest;
     state.selectedId = created.id;
     state.isCreating = false;
     return created;
@@ -301,25 +355,35 @@ export async function updateGear(id, rawInput) {
     throw new Error('Authentication required. Please log in first.');
   }
 
-  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-  if (idx === -1) throw new Error('Gear listing not found.');
+  const clean = validateGearInput(rawInput);
 
-  if (!canManageGear(state.currentUser, state.gears[idx])) {
-    throw new Error('Forbidden (403): only Admin or the equipment owner can edit this listing.');
+  if (IS_STATIC_DEMO) {
+    const latest = await fetchSyncedGears();
+    const idx = latest.findIndex((g) => String(g.id) === String(id));
+    if (idx === -1) throw new Error('Gear listing not found.');
+
+    if (!canManageGear(state.currentUser, latest[idx])) {
+      throw new Error('Forbidden (403): only Admin or the equipment owner can edit this listing.');
+    }
+
+    const imageUrl =
+      String(rawInput.imageUrl || '').trim() ||
+      latest[idx].imageUrl ||
+      './assets/camera-sample.jpg';
+
+    latest[idx] = { ...latest[idx], ...clean, imageUrl };
+    await persistSyncedGears(latest);
+    state.gears = latest;
+    state.editingId = null;
+    return state.gears[idx];
   }
 
-  const clean = validateGearInput(rawInput);
+  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+  if (idx === -1) throw new Error('Gear listing not found.');
   const imageUrl =
     String(rawInput.imageUrl || '').trim() ||
     state.gears[idx].imageUrl ||
     './assets/camera-sample.jpg';
-
-  if (IS_STATIC_DEMO) {
-    state.gears[idx] = { ...state.gears[idx], ...clean, imageUrl };
-    saveDemoGears(state.gears);
-    state.editingId = null;
-    return state.gears[idx];
-  }
 
   const updated = await apiFetch(`/api/gears/${id}`, {
     method: 'PUT',
@@ -334,16 +398,19 @@ export async function deleteGear(id) {
   if (!state.currentUser) {
     throw new Error('Authentication required. Please log in first.');
   }
-  const target = state.gears.find((g) => String(g.id) === String(id));
-  if (!target) throw new Error('Gear listing not found.');
-
-  if (!canManageGear(state.currentUser, target)) {
-    throw new Error('Forbidden (403): only Admin or the equipment owner can delete this listing.');
-  }
 
   if (IS_STATIC_DEMO) {
-    state.gears = state.gears.filter((g) => String(g.id) !== String(id));
-    saveDemoGears(state.gears);
+    const latest = await fetchSyncedGears();
+    const target = latest.find((g) => String(g.id) === String(id));
+    if (!target) throw new Error('Gear listing not found.');
+
+    if (!canManageGear(state.currentUser, target)) {
+      throw new Error('Forbidden (403): only Admin or the equipment owner can delete this listing.');
+    }
+
+    const remaining = latest.filter((g) => String(g.id) !== String(id));
+    await persistSyncedGears(remaining);
+    state.gears = remaining;
   } else {
     await apiFetch(`/api/gears/${id}`, { method: 'DELETE' });
     state.gears = state.gears.filter((g) => String(g.id) !== String(id));
@@ -358,33 +425,36 @@ export async function deleteGear(id) {
 }
 
 export async function rentGear(id) {
-  const gear = state.gears.find((g) => String(g.id) === String(id));
-  if (!gear) throw new Error('Equipment listing not found.');
   if (!state.currentUser) throw new Error('Please log in first to rent equipment.');
-  if (String(gear.ownerId) === String(state.currentUser.id)) {
-    throw new Error('You cannot rent your own equipment.');
-  }
-  if (gear.status === 'Rented Out') {
-    throw new Error('This equipment is already rented out.');
-  }
 
   const days = Number(state.calcInput.rentalDays);
   if (!Number.isInteger(days) || days < 1 || days > 30) {
     throw new Error('Rental days must be between 1 and 30.');
   }
 
-  const estimate = computeSelectedEstimate();
-  const rentalTotal =
-    estimate?.totalDue ??
-    estimate?.totalPayable ??
-    estimate?.grandTotal ??
-    Number(gear.dailyRate) * days + Number(gear.deposit || 0);
-  const returnDate = computeReturnDate(gear.availableFrom, days);
-
   if (IS_STATIC_DEMO) {
-    const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-    state.gears[idx] = {
-      ...state.gears[idx],
+    const latest = await fetchSyncedGears();
+    const idx = latest.findIndex((g) => String(g.id) === String(id));
+    if (idx === -1) throw new Error('Equipment listing not found.');
+    const gear = latest[idx];
+
+    if (String(gear.ownerId) === String(state.currentUser.id)) {
+      throw new Error('You cannot rent your own equipment.');
+    }
+    if (gear.status === 'Rented Out') {
+      throw new Error('This equipment was just rented out by another student.');
+    }
+
+    const estimate = computeSelectedEstimate();
+    const rentalTotal =
+      estimate?.totalDue ??
+      estimate?.totalPayable ??
+      estimate?.grandTotal ??
+      Number(gear.dailyRate) * days + Number(gear.deposit || 0);
+    const returnDate = computeReturnDate(gear.availableFrom, days);
+
+    latest[idx] = {
+      ...gear,
       status: 'Rented Out',
       renterId: state.currentUser.id,
       renterName: state.currentUser.name,
@@ -392,7 +462,8 @@ export async function rentGear(id) {
       returnDate,
       rentalTotal
     };
-    saveDemoGears(state.gears);
+    await persistSyncedGears(latest);
+    state.gears = latest;
     return state.gears[idx];
   }
 
@@ -406,17 +477,19 @@ export async function rentGear(id) {
 }
 
 export async function returnGear(id) {
-  const gear = state.gears.find((g) => String(g.id) === String(id));
-  if (!gear) throw new Error('Equipment listing not found.');
   if (!state.currentUser) throw new Error('Please log in first.');
-  if (!canManageGear(state.currentUser, gear)) {
-    throw new Error('Forbidden (403): only Admin or the equipment owner can mark this item as returned.');
-  }
 
   if (IS_STATIC_DEMO) {
-    const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-    state.gears[idx] = {
-      ...state.gears[idx],
+    const latest = await fetchSyncedGears();
+    const idx = latest.findIndex((g) => String(g.id) === String(id));
+    if (idx === -1) throw new Error('Equipment listing not found.');
+
+    if (!canManageGear(state.currentUser, latest[idx])) {
+      throw new Error('Forbidden (403): only Admin or the equipment owner can mark this item as returned.');
+    }
+
+    latest[idx] = {
+      ...latest[idx],
       status: 'Available',
       renterId: null,
       renterName: null,
@@ -424,7 +497,8 @@ export async function returnGear(id) {
       returnDate: null,
       rentalTotal: null
     };
-    saveDemoGears(state.gears);
+    await persistSyncedGears(latest);
+    state.gears = latest;
     return state.gears[idx];
   }
 
@@ -459,7 +533,7 @@ export async function authenticate({ mode, role = 'renter', name, email, passwor
       throw new Error('Password must be at least 6 characters.');
     }
 
-    const users = getDemoUsers();
+    const users = await fetchSyncedUsers();
 
     if (mode === 'register') {
       const cleanName = String(name ?? '').trim();
@@ -478,7 +552,7 @@ export async function authenticate({ mode, role = 'renter', name, email, passwor
         role: cleanRole
       };
       users.push(newUser);
-      saveDemoUsers(users);
+      await persistSyncedUsers(users);
 
       const publicUser = {
         id: newUser.id,
