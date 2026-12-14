@@ -256,7 +256,6 @@ class GearDetailView extends View {
       `;
         }
 
-        const isRenter = currentUser && String(currentUser.id) === String(gear.renterId);
         const isRented = gear.status === 'Rented Out';
 
         const baseRentAmount =
@@ -271,34 +270,24 @@ class GearDetailView extends View {
             baseRentAmount + Number(gear.deposit || 0) + latePenaltyAmount;
 
         let rentalActionMarkup = '';
-        if (isRented) {
-            rentalActionMarkup = `
-        <div class="rental-status-box rented-alert">
-          <p><strong>Status: Rented Out</strong></p>
-          <p>Rented by: <strong>${gear.renterName || 'Student'}</strong> (${gear.rentalDays || 1} day/s)</p>
-          <p>Expected Return Date: <strong>${gear.returnDate || 'N/A'}</strong></p>
-          ${isRenter
-                    ? `<p class="muted-note" style="margin-top:0.4rem;">Active booking under your account. Please return the gear on time.</p>`
-                    : `<p class="muted-note" style="margin-top:0.4rem;">This item is currently unavailable until returned.</p>`
-                }
-        </div>
-      `;
-        } else if (!currentUser) {
-            rentalActionMarkup = `
+        if (!isRented) {
+            if (!currentUser) {
+                rentalActionMarkup = `
         <div class="rental-action-bar">
           <a href="./login.html" class="btn btn-primary" style="display:inline-block;text-decoration:none;">
             Log in to Request Rent
           </a>
         </div>
       `;
-        } else {
-            rentalActionMarkup = `
+            } else {
+                rentalActionMarkup = `
         <div class="rental-action-bar">
           <button type="button" class="btn btn-primary btn-rent-gear" data-id="${gear.id}">
             Request to Rent (${calcInput.rentalDays} day/s &bull; ${formatPHP(totalPayable)})
           </button>
         </div>
       `;
+            }
         }
 
         return `
