@@ -33,25 +33,3 @@ tabs.forEach((tab) => {
   });
 });
 
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  feedback.innerHTML = '';
-
-  const fd = new FormData(form);
-  try {
-    await model.authenticate({
-      mode,
-      role: fd.get('role') || 'renter',
-      name: fd.get('name'),
-      email: fd.get('email'),
-      password: fd.get('password')
-    });
-    window.location.href = './index.html';
-  } catch (err) {
-    feedback.innerHTML = `
-      <div class="error-banner" role="alert">
-        <strong>Error:</strong> ${err.message}
-      </div>
-    `;
-  }
-});
