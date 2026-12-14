@@ -1,6 +1,50 @@
 import { validateGearInput, computeRentalBreakdown, computeReturnDate } from './logic.js';
 
 const AUTH_STORAGE_KEY = 'gearshare_auth_v1';
+const DEMO_GEARS_KEY = 'gearshare_demo_gears_v1';
+const IS_GITHUB_PAGES = window.location.hostname.includes('github.io');
+
+const SEED_DEMO_GEARS = [
+  {
+    id: 1,
+    title: 'Canon EOS M50 DSLR Camera Kit',
+    category: 'Camera & Video',
+    dailyRate: 450,
+    deposit: 1000,
+    condition: 'Like New',
+    availableFrom: '2026-12-16',
+    description: 'Includes kit lens, 2 batteries, and 64GB SD card.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 1,
+    ownerName: 'Alice Santos'
+  },
+  {
+    id: 2,
+    title: 'Boya Wireless Lapel Mic Set',
+    category: 'Audio & Lighting',
+    dailyRate: 180,
+    deposit: 300,
+    condition: 'Good',
+    availableFrom: '2026-12-17',
+    description: 'Dual wireless microphone for campus interviews.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 1,
+    ownerName: 'Alice Santos'
+  },
+  {
+    id: 3,
+    title: 'Casio fx-991EX Scientific Calculator',
+    category: 'Academic & Lab',
+    dailyRate: 50,
+    deposit: 150,
+    condition: 'Good',
+    availableFrom: '2026-12-15',
+    description: 'Solar + battery scientific calculator.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Bob Reyes'
+  }
+];
 
 export const state = {
   gears: [],
@@ -13,6 +57,17 @@ export const state = {
   token: null,
   authMode: 'login'
 };
+
+function getDemoGears() {
+  const saved = localStorage.getItem(DEMO_GEARS_KEY);
+  if (saved) return JSON.parse(saved);
+  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(SEED_DEMO_GEARS));
+  return [...SEED_DEMO_GEARS];
+}
+
+function saveDemoGears(list) {
+  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(list));
+}
 
 async function apiFetch(url, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -59,7 +114,11 @@ export function computeSelectedEstimate() {
 }
 
 export async function loadGears() {
-  state.gears = await apiFetch('/api/gears');
+  if (IS_GITHUB_PAGES) {
+    state.gears = getDemoGears();
+  } else {
+    state.gears = await apiFetch('/api/gears');
+  }
   if (state.gears.length > 0 && !getSelectedGear()) {
     state.selectedId = state.gears[0].id;
   }
@@ -68,6 +127,21 @@ export async function loadGears() {
 
 export async function createGear(rawInput) {
   const clean = validateGearInput(rawInput);
+  if (IS_GITHUB_PAGES) {
+    if (!state.currentUser) throw new Error('Please log in first to post equipment.');
+    const created = {
+      id: Date.now(),
+      ...clean,
+      imageUrl: './assets/camera-sample.jpg',
+      ownerId: state.currentUser.id,
+      ownerName: state.currentUser.name
+    };
+    state.gears.unshift(created);
+    saveDemoGears(state.gears);
+    state.selectedId = created.id;
+    return created;
+  }
+
   const created = await apiFetch('/api/gears', {
     method: 'POST',
     body: JSON.stringify(clean)
@@ -79,6 +153,19 @@ export async function createGear(rawInput) {
 
 export async function updateGear(id, rawInput) {
   const clean = validateGearInput(rawInput);
+  if (IS_GITHUB_PAGES) {
+    if (!state.currentUser) throw new Error('Please log in first.');
+    const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+    if (idx === -1) throw new Error('Gear listing not found.');
+    if (String(state.gears[idx].ownerId) !== String(state.currentUser.id)) {
+      throw new Error('Forbidden (403): you can only edit your own equipment listings.');
+    }
+    state.gears[idx] = { ...state.gears[idx], ...clean };
+    saveDemoGears(state.gears);
+    state.editingId = null;
+    return state.gears[idx];
+  }
+
   const updated = await apiFetch(`/api/gears/${id}`, {
     method: 'PUT',
     body: JSON.stringify(clean)
@@ -90,8 +177,19 @@ export async function updateGear(id, rawInput) {
 }
 
 export async function deleteGear(id) {
-  await apiFetch(`/api/gears/${id}`, { method: 'DELETE' });
-  state.gears = state.gears.filter((g) => String(g.id) !== String(id));
+  if (IS_GITHUB_PAGES) {
+    if (!state.currentUser) throw new Error('Please log in first.');
+    const target = state.gears.find((g) => String(g.id) === String(id));
+    if (!target) throw new Error('Gear listing not found.');
+    if (String(target.ownerId) !== String(state.currentUser.id)) {
+      throw new Error('Forbidden (403): you can only delete your own equipment listings.');
+    }
+    state.gears = state.gears.filter((g) => String(g.id) !== String(id));
+    saveDemoGears(state.gears);
+  } else {
+    await apiFetch(`/api/gears/${id}`, { method: 'DELETE' });
+    state.gears = state.gears.filter((g) => String(g.id) !== String(id));
+  }
   if (String(state.selectedId) === String(id)) state.selectedId = state.gears[0]?.id ?? null;
   if (String(state.editingId) === String(id)) state.editingId = null;
 }
@@ -109,6 +207,22 @@ export function restoreSession() {
 }
 
 export async function authenticate({ mode, name, email, password }) {
+  if (IS_GITHUB_PAGES) {
+    const cleanEmail = String(email ?? '').trim().toLowerCase();
+    if (!cleanEmail.includes('@') || String(password ?? '').length < 6) {
+      throw new Error('Enter a valid email and at least 6-character password.');
+    }
+    const user =
+      cleanEmail === 'bob@gearshare.local'
+        ? { id: 2, name: 'Bob Reyes', email: cleanEmail }
+        : { id: 1, name: mode === 'register' && name ? name.trim() : 'Alice Santos', email: cleanEmail };
+    const data = { token: 'demo-github-pages-token', user };
+    state.token = data.token;
+    state.currentUser = data.user;
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
+    return data;
+  }
+
   const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
   const payload = mode === 'register' ? { name, email, password } : { email, password };
   const data = await apiFetch(endpoint, {
