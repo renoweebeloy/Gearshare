@@ -2,7 +2,11 @@ import { validateGearInput, computeRentalBreakdown, computeReturnDate } from './
 
 const AUTH_STORAGE_KEY = 'gearshare_auth_v1';
 const DEMO_GEARS_KEY = 'gearshare_demo_gears_v1';
-const IS_GITHUB_PAGES = window.location.hostname.includes('github.io');
+const IS_STATIC_DEMO =
+  window.location.hostname.includes('github.io') ||
+  window.location.port === '5500' ||
+  window.location.port === '5501' ||
+  window.location.protocol === 'file:';
 
 const SEED_DEMO_GEARS = [
   {
@@ -43,6 +47,19 @@ const SEED_DEMO_GEARS = [
     imageUrl: './assets/camera-sample.jpg',
     ownerId: 2,
     ownerName: 'Bob Reyes'
+  },
+  {
+    id: 4,
+    title: 'Heavy-Duty Aluminum Tripod',
+    category: 'Camera & Video',
+    dailyRate: 120,
+    deposit: 250,
+    condition: 'Like New',
+    availableFrom: '2026-12-18',
+    description: 'Extends up to 170cm with phone mount included.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Bob Reyes'
   }
 ];
 
@@ -60,7 +77,13 @@ export const state = {
 
 function getDemoGears() {
   const saved = localStorage.getItem(DEMO_GEARS_KEY);
-  if (saved) return JSON.parse(saved);
+  if (saved) {
+    try {
+      return JSON.parse(saved);
+    } catch {
+      localStorage.removeItem(DEMO_GEARS_KEY);
+    }
+  }
   localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(SEED_DEMO_GEARS));
   return [...SEED_DEMO_GEARS];
 }
@@ -86,8 +109,12 @@ async function apiFetch(url, options = {}) {
 export function getFilteredGears() {
   const q = state.searchQuery.trim().toLowerCase();
   return state.gears.filter((item) => {
-    const matchesSearch = !q || item.title.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
-    const matchesCat = state.categoryFilter === 'All' || item.category === state.categoryFilter;
+    const matchesSearch =
+      !q ||
+      item.title.toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q);
+    const matchesCat =
+      state.categoryFilter === 'All' || item.category === state.categoryFilter;
     return matchesSearch && matchesCat;
   });
 }
@@ -114,11 +141,12 @@ export function computeSelectedEstimate() {
 }
 
 export async function loadGears() {
-  if (IS_GITHUB_PAGES) {
+  if (IS_STATIC_DEMO) {
     state.gears = getDemoGears();
   } else {
     state.gears = await apiFetch('/api/gears');
   }
+
   if (state.gears.length > 0 && !getSelectedGear()) {
     state.selectedId = state.gears[0].id;
   }
@@ -127,8 +155,11 @@ export async function loadGears() {
 
 export async function createGear(rawInput) {
   const clean = validateGearInput(rawInput);
-  if (IS_GITHUB_PAGES) {
-    if (!state.currentUser) throw new Error('Please log in first to post equipment.');
+
+  if (IS_STATIC_DEMO) {
+    if (!state.currentUser) {
+      throw new Error('Authentication required. Please log in first.');
+    }
     const created = {
       id: Date.now(),
       ...clean,
@@ -153,8 +184,11 @@ export async function createGear(rawInput) {
 
 export async function updateGear(id, rawInput) {
   const clean = validateGearInput(rawInput);
-  if (IS_GITHUB_PAGES) {
-    if (!state.currentUser) throw new Error('Please log in first.');
+
+  if (IS_STATIC_DEMO) {
+    if (!state.currentUser) {
+      throw new Error('Authentication required. Please log in first.');
+    }
     const idx = state.gears.findIndex((g) => String(g.id) === String(id));
     if (idx === -1) throw new Error('Gear listing not found.');
     if (String(state.gears[idx].ownerId) !== String(state.currentUser.id)) {
@@ -177,8 +211,10 @@ export async function updateGear(id, rawInput) {
 }
 
 export async function deleteGear(id) {
-  if (IS_GITHUB_PAGES) {
-    if (!state.currentUser) throw new Error('Please log in first.');
+  if (IS_STATIC_DEMO) {
+    if (!state.currentUser) {
+      throw new Error('Authentication required. Please log in first.');
+    }
     const target = state.gears.find((g) => String(g.id) === String(id));
     if (!target) throw new Error('Gear listing not found.');
     if (String(target.ownerId) !== String(state.currentUser.id)) {
@@ -190,8 +226,13 @@ export async function deleteGear(id) {
     await apiFetch(`/api/gears/${id}`, { method: 'DELETE' });
     state.gears = state.gears.filter((g) => String(g.id) !== String(id));
   }
-  if (String(state.selectedId) === String(id)) state.selectedId = state.gears[0]?.id ?? null;
-  if (String(state.editingId) === String(id)) state.editingId = null;
+
+  if (String(state.selectedId) === String(id)) {
+    state.selectedId = state.gears[0]?.id ?? null;
+  }
+  if (String(state.editingId) === String(id)) {
+    state.editingId = null;
+  }
 }
 
 export function restoreSession() {
@@ -207,16 +248,29 @@ export function restoreSession() {
 }
 
 export async function authenticate({ mode, name, email, password }) {
-  if (IS_GITHUB_PAGES) {
+  if (IS_STATIC_DEMO) {
     const cleanEmail = String(email ?? '').trim().toLowerCase();
-    if (!cleanEmail.includes('@') || String(password ?? '').length < 6) {
-      throw new Error('Enter a valid email and at least 6-character password.');
+    if (!cleanEmail.includes('@')) {
+      throw new Error('Valid email is required.');
     }
-    const user =
-      cleanEmail === 'bob@gearshare.local'
-        ? { id: 2, name: 'Bob Reyes', email: cleanEmail }
-        : { id: 1, name: mode === 'register' && name ? name.trim() : 'Alice Santos', email: cleanEmail };
-    const data = { token: 'demo-github-pages-token', user };
+    if (String(password ?? '').length < 6) {
+      throw new Error('Password must be at least 6 characters.');
+    }
+
+    let user;
+    if (cleanEmail === 'alice@gearshare.local') {
+      user = { id: 1, name: 'Alice Santos', email: cleanEmail };
+    } else if (cleanEmail === 'bob@gearshare.local') {
+      user = { id: 2, name: 'Bob Reyes', email: cleanEmail };
+    } else {
+      const displayName =
+        mode === 'register' && String(name ?? '').trim().length >= 2
+          ? String(name).trim()
+          : cleanEmail.split('@')[0];
+      user = { id: Date.now(), name: displayName, email: cleanEmail };
+    }
+
+    const data = { token: 'demo-static-token', user };
     state.token = data.token;
     state.currentUser = data.user;
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
