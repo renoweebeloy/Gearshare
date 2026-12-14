@@ -1,0 +1,104 @@
+### 1. GET all gears (200 OK)
+GET http://localhost:3001/api/gears
+
+### 2. GET single gear (200 OK)
+GET http://localhost:3001/api/gears/1
+
+### 3. GET non-existent gear (404 Not Found)
+GET http://localhost:3001/api/gears/9999
+
+### 4. Register a new account (201 Created)
+POST http://localhost:3001/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Carlo Mendoza",
+  "email": "carlo@gearshare.local",
+  "password": "password123"
+}
+
+### 5. Login as Alice (200 OK — copy the returned token)
+POST http://localhost:3001/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@gearshare.local",
+  "password": "password123"
+}
+
+### 6. Login as Bob (200 OK — copy token for 403 ownership test)
+POST http://localhost:3001/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "bob@gearshare.local",
+  "password": "password123"
+}
+
+### 7. POST without token (401 Unauthorized)
+POST http://localhost:3001/api/gears
+Content-Type: application/json
+
+{
+  "title": "Unauthorized Item",
+  "category": "Tools & Tech",
+  "dailyRate": 100,
+  "deposit": 100,
+  "condition": "Good",
+  "availableFrom": "2026-12-19"
+}
+
+### 8. POST valid gear with Alice token (201 Created)
+POST http://localhost:3001/api/gears
+Content-Type: application/json
+Authorization: Bearer PASTE_ALICE_TOKEN_HERE
+
+{
+  "title": "Godox LED Video Light",
+  "category": "Audio & Lighting",
+  "dailyRate": 220,
+  "deposit": 400,
+  "condition": "Like New",
+  "availableFrom": "2026-12-19",
+  "description": "Bi-color portable LED light with mini stand."
+}
+
+### 9. POST invalid gear (400 Bad Request)
+POST http://localhost:3001/api/gears
+Content-Type: application/json
+Authorization: Bearer PASTE_ALICE_TOKEN_HERE
+
+{
+  "title": "A",
+  "category": "Tools & Tech",
+  "dailyRate": -50,
+  "deposit": 0,
+  "condition": "Good",
+  "availableFrom": "2026-12-19"
+}
+
+### 10. PUT update Alice's gear with Alice token (200 OK)
+PUT http://localhost:3001/api/gears/1
+Content-Type: application/json
+Authorization: Bearer PASTE_ALICE_TOKEN_HERE
+
+{
+  "title": "Canon EOS M50 DSLR Camera Kit (Updated)",
+  "category": "Camera & Video",
+  "dailyRate": 500,
+  "deposit": 1000,
+  "condition": "Like New",
+  "availableFrom": "2026-12-18",
+  "description": "Updated daily rate with extra tripod."
+}
+
+### 11. DELETE Alice's gear (ID 1) using Bob's token (403 Forbidden)
+DELETE http://localhost:3001/api/gears/1
+Authorization: Bearer PASTE_BOB_TOKEN_HERE
+
+### 12. DELETE Alice's gear (ID 2) using Alice's token (204 No Content)
+DELETE http://localhost:3001/api/gears/2
+Authorization: Bearer PASTE_ALICE_TOKEN_HERE
+
+### 13. Unknown endpoint (404 Not Found)
+GET http://localhost:3001/api/does-not-exist
