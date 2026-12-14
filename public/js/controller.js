@@ -205,5 +205,17 @@ async function init() {
     controlReturnGear
   );
 }
+setInterval(async () => {
+    const isTypingSearch = document.activeElement?.id === 'gear-search-input';
+    if (isTypingSearch) return;
+    try {
+      await model.loadGears();
+      renderListOnly();
+      if (ownerViewMode !== 'edit' && ownerViewMode !== 'create') {
+        renderDetailOnly();
+      }
+    } catch {
+    }
+  }, 5000);
 
 init();S
