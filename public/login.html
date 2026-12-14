@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login &amp; Register — GearShare</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-card" aria-labelledby="auth-heading">
+      <div class="auth-brand">
+        <h1 id="auth-heading">GearShare</h1>
+        <p id="auth-subtitle">Sign in as a Student Renter or Equipment Owner</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-mode="login">Login</button>
+        <button type="button" class="auth-tab" data-mode="register">Register</button>
+      </div>
+
+      <div id="auth-feedback" aria-live="polite"></div>
+
+      <form id="login-page-form" novalidate>
+        <div class="form-group hidden" id="role-field">
+          <label for="auth-role">Register As (User Type)</label>
+          <select id="auth-role" name="role">
+            <option value="renter">Student Renter (Borrow Equipment)</option>
+            <option value="owner">Equipment Owner (Post &amp; Lend Gear)</option>
+          </select>
+        </div>
+
+        <div class="form-group hidden" id="name-field">
+          <label for="auth-name">Full Name</label>
+          <input id="auth-name" name="name" type="text" placeholder="Juan Dela Cruz" />
+        </div>
+
+        <div class="form-group">
+          <label for="auth-email">Email Address</label>
+          <input id="auth-email" name="email" type="email" placeholder="juan@gearshare.local" required />
+        </div>
+
+        <div class="form-group">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" name="password" type="password" placeholder="Min. 6 characters" required />
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary auth-submit">
+          Sign In
+        </button>
+      </form>
+
+      <div class="demo-hint">
+        <strong>Sample Accounts:</strong><br />
+        <strong>Equipment Owner:</strong> <code>alice@gearshare.local</code> / <code>password123</code><br />
+        <strong>Student Renter:</strong> <code>bob@gearshare.local</code> / <code>password123</code>
+      </div>
+
+      <a href="./index.html" class="auth-back">&larr; Back to GearShare Board</a>
+    </section>
+  </main>
+
+  <script type="module" src="./js/login.js"></script>
+</body>
+</html>

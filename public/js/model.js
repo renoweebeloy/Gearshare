@@ -2,11 +2,37 @@ import { validateGearInput, computeRentalBreakdown, computeReturnDate } from './
 
 const AUTH_STORAGE_KEY = 'gearshare_auth_v1';
 const DEMO_GEARS_KEY = 'gearshare_demo_gears_v1';
+const DEMO_USERS_KEY = 'gearshare_demo_users_v1';
+
 const IS_STATIC_DEMO =
   window.location.hostname.includes('github.io') ||
   window.location.port === '5500' ||
   window.location.port === '5501' ||
   window.location.protocol === 'file:';
+
+const SEED_DEMO_USERS = [
+  {
+    id: 1,
+    name: 'Admin GearShare',
+    email: 'admin@gearshare.local',
+    password: 'admin123',
+    role: 'admin'
+  },
+  {
+    id: 2,
+    name: 'Alice Santos',
+    email: 'alice@gearshare.local',
+    password: 'password123',
+    role: 'owner'
+  },
+  {
+    id: 3,
+    name: 'Bob Reyes',
+    email: 'bob@gearshare.local',
+    password: 'password123',
+    role: 'renter'
+  }
+];
 
 const SEED_DEMO_GEARS = [
   {
@@ -19,8 +45,14 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-16',
     description: 'Includes kit lens, 2 batteries, and 64GB SD card.',
     imageUrl: './assets/camera-sample.jpg',
-    ownerId: 1,
-    ownerName: 'Alice Santos'
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
   },
   {
     id: 2,
@@ -31,9 +63,15 @@ const SEED_DEMO_GEARS = [
     condition: 'Good',
     availableFrom: '2026-12-17',
     description: 'Dual wireless microphone for campus interviews.',
-    imageUrl: './assets/camera-sample.jpg',
-    ownerId: 1,
-    ownerName: 'Alice Santos'
+    imageUrl: './assets/mic-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
   },
   {
     id: 3,
@@ -44,9 +82,15 @@ const SEED_DEMO_GEARS = [
     condition: 'Good',
     availableFrom: '2026-12-15',
     description: 'Solar + battery scientific calculator.',
-    imageUrl: './assets/camera-sample.jpg',
+    imageUrl: './assets/calculator-sample.jpg',
     ownerId: 2,
-    ownerName: 'Bob Reyes'
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
   },
   {
     id: 4,
@@ -57,9 +101,15 @@ const SEED_DEMO_GEARS = [
     condition: 'Like New',
     availableFrom: '2026-12-18',
     description: 'Extends up to 170cm with phone mount included.',
-    imageUrl: './assets/camera-sample.jpg',
+    imageUrl: './assets/tripod-sample.jpg',
     ownerId: 2,
-    ownerName: 'Bob Reyes'
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
   }
 ];
 
@@ -67,25 +117,77 @@ export const state = {
   gears: [],
   selectedId: null,
   editingId: null,
+  isCreating: false,
   searchQuery: '',
   categoryFilter: 'All',
+  statusFilter: 'All',
   calcInput: { rentalDays: 2, lateDays: 0 },
   currentUser: null,
   token: null,
   authMode: 'login'
 };
 
+export function canManageGear(user, gear) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (!gear) return user.role === 'owner';
+  return String(gear.ownerId) === String(user.id);
+}
+
+function saveDemoUsers(users) {
+  localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(users));
+}
+
+function getDemoUsers() {
+  let users = [];
+  const saved = localStorage.getItem(DEMO_USERS_KEY);
+  if (saved) {
+    try {
+      users = JSON.parse(saved);
+      if (!Array.isArray(users)) users = [];
+    } catch {
+      users = [];
+    }
+  }
+
+  let updated = false;
+  for (const seedUser of SEED_DEMO_USERS) {
+    if (!users.some((u) => u.email === seedUser.email)) {
+      users.push(seedUser);
+      updated = true;
+    }
+  }
+
+  if (updated || !saved) {
+    saveDemoUsers(users);
+  }
+  return users;
+}
+
+function normalizeGear(item) {
+  return {
+    ...item,
+    imageUrl: item.imageUrl || './assets/camera-sample.jpg',
+    status: item.status || 'Available',
+    renterId: item.renterId ?? null,
+    renterName: item.renterName ?? null,
+    rentalDays: item.rentalDays ?? null,
+    returnDate: item.returnDate ?? null,
+    rentalTotal: item.rentalTotal ?? null
+  };
+}
+
 function getDemoGears() {
   const saved = localStorage.getItem(DEMO_GEARS_KEY);
   if (saved) {
     try {
-      return JSON.parse(saved);
+      return JSON.parse(saved).map(normalizeGear);
     } catch {
       localStorage.removeItem(DEMO_GEARS_KEY);
     }
   }
   localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(SEED_DEMO_GEARS));
-  return [...SEED_DEMO_GEARS];
+  return SEED_DEMO_GEARS.map(normalizeGear);
 }
 
 function saveDemoGears(list) {
@@ -115,7 +217,9 @@ export function getFilteredGears() {
       item.category.toLowerCase().includes(q);
     const matchesCat =
       state.categoryFilter === 'All' || item.category === state.categoryFilter;
-    return matchesSearch && matchesCat;
+    const matchesStatus =
+      state.statusFilter === 'All' || (item.status || 'Available') === state.statusFilter;
+    return matchesSearch && matchesCat && matchesStatus;
   });
 }
 
@@ -144,7 +248,8 @@ export async function loadGears() {
   if (IS_STATIC_DEMO) {
     state.gears = getDemoGears();
   } else {
-    state.gears = await apiFetch('/api/gears');
+    const rows = await apiFetch('/api/gears');
+    state.gears = rows.map(normalizeGear);
   }
 
   if (state.gears.length > 0 && !getSelectedGear()) {
@@ -154,47 +259,63 @@ export async function loadGears() {
 }
 
 export async function createGear(rawInput) {
+  if (!state.currentUser) {
+    throw new Error('Authentication required. Please log in as Admin or Owner.');
+  }
+  if (state.currentUser.role === 'renter') {
+    throw new Error('Student Renter accounts cannot post equipment.');
+  }
+
   const clean = validateGearInput(rawInput);
+  const imageUrl = String(rawInput.imageUrl || '').trim() || './assets/camera-sample.jpg';
 
   if (IS_STATIC_DEMO) {
-    if (!state.currentUser) {
-      throw new Error('Authentication required. Please log in first.');
-    }
-    const created = {
+    const created = normalizeGear({
       id: Date.now(),
       ...clean,
-      imageUrl: './assets/camera-sample.jpg',
+      imageUrl,
       ownerId: state.currentUser.id,
-      ownerName: state.currentUser.name
-    };
+      ownerName: state.currentUser.name,
+      status: 'Available'
+    });
     state.gears.unshift(created);
     saveDemoGears(state.gears);
     state.selectedId = created.id;
+    state.isCreating = false;
     return created;
   }
 
   const created = await apiFetch('/api/gears', {
     method: 'POST',
-    body: JSON.stringify(clean)
+    body: JSON.stringify({ ...clean, imageUrl })
   });
-  state.gears.unshift(created);
-  state.selectedId = created.id;
-  return created;
+  const normalized = normalizeGear(created);
+  state.gears.unshift(normalized);
+  state.selectedId = normalized.id;
+  state.isCreating = false;
+  return normalized;
 }
 
 export async function updateGear(id, rawInput) {
+  if (!state.currentUser) {
+    throw new Error('Authentication required. Please log in first.');
+  }
+
+  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+  if (idx === -1) throw new Error('Gear listing not found.');
+
+  if (!canManageGear(state.currentUser, state.gears[idx])) {
+    throw new Error('Forbidden (403): only Admin or the equipment owner can edit this listing.');
+  }
+
   const clean = validateGearInput(rawInput);
+  const imageUrl =
+    String(rawInput.imageUrl || '').trim() ||
+    state.gears[idx].imageUrl ||
+    './assets/camera-sample.jpg';
 
   if (IS_STATIC_DEMO) {
-    if (!state.currentUser) {
-      throw new Error('Authentication required. Please log in first.');
-    }
-    const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-    if (idx === -1) throw new Error('Gear listing not found.');
-    if (String(state.gears[idx].ownerId) !== String(state.currentUser.id)) {
-      throw new Error('Forbidden (403): you can only edit your own equipment listings.');
-    }
-    state.gears[idx] = { ...state.gears[idx], ...clean };
+    state.gears[idx] = { ...state.gears[idx], ...clean, imageUrl };
     saveDemoGears(state.gears);
     state.editingId = null;
     return state.gears[idx];
@@ -202,24 +323,25 @@ export async function updateGear(id, rawInput) {
 
   const updated = await apiFetch(`/api/gears/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(clean)
+    body: JSON.stringify({ ...clean, imageUrl })
   });
-  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-  if (idx !== -1) state.gears[idx] = updated;
+  state.gears[idx] = normalizeGear(updated);
   state.editingId = null;
-  return updated;
+  return state.gears[idx];
 }
 
 export async function deleteGear(id) {
+  if (!state.currentUser) {
+    throw new Error('Authentication required. Please log in first.');
+  }
+  const target = state.gears.find((g) => String(g.id) === String(id));
+  if (!target) throw new Error('Gear listing not found.');
+
+  if (!canManageGear(state.currentUser, target)) {
+    throw new Error('Forbidden (403): only Admin or the equipment owner can delete this listing.');
+  }
+
   if (IS_STATIC_DEMO) {
-    if (!state.currentUser) {
-      throw new Error('Authentication required. Please log in first.');
-    }
-    const target = state.gears.find((g) => String(g.id) === String(id));
-    if (!target) throw new Error('Gear listing not found.');
-    if (String(target.ownerId) !== String(state.currentUser.id)) {
-      throw new Error('Forbidden (403): you can only delete your own equipment listings.');
-    }
     state.gears = state.gears.filter((g) => String(g.id) !== String(id));
     saveDemoGears(state.gears);
   } else {
@@ -235,6 +357,85 @@ export async function deleteGear(id) {
   }
 }
 
+export async function rentGear(id) {
+  const gear = state.gears.find((g) => String(g.id) === String(id));
+  if (!gear) throw new Error('Equipment listing not found.');
+  if (!state.currentUser) throw new Error('Please log in first to rent equipment.');
+  if (String(gear.ownerId) === String(state.currentUser.id)) {
+    throw new Error('You cannot rent your own equipment.');
+  }
+  if (gear.status === 'Rented Out') {
+    throw new Error('This equipment is already rented out.');
+  }
+
+  const days = Number(state.calcInput.rentalDays);
+  if (!Number.isInteger(days) || days < 1 || days > 30) {
+    throw new Error('Rental days must be between 1 and 30.');
+  }
+
+  const estimate = computeSelectedEstimate();
+  const rentalTotal =
+    estimate?.totalDue ??
+    estimate?.totalPayable ??
+    estimate?.grandTotal ??
+    Number(gear.dailyRate) * days + Number(gear.deposit || 0);
+  const returnDate = computeReturnDate(gear.availableFrom, days);
+
+  if (IS_STATIC_DEMO) {
+    const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+    state.gears[idx] = {
+      ...state.gears[idx],
+      status: 'Rented Out',
+      renterId: state.currentUser.id,
+      renterName: state.currentUser.name,
+      rentalDays: days,
+      returnDate,
+      rentalTotal
+    };
+    saveDemoGears(state.gears);
+    return state.gears[idx];
+  }
+
+  const updated = await apiFetch(`/api/gears/${id}/rent`, {
+    method: 'POST',
+    body: JSON.stringify({ rentalDays: days })
+  });
+  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+  if (idx !== -1) state.gears[idx] = normalizeGear(updated);
+  return state.gears[idx];
+}
+
+export async function returnGear(id) {
+  const gear = state.gears.find((g) => String(g.id) === String(id));
+  if (!gear) throw new Error('Equipment listing not found.');
+  if (!state.currentUser) throw new Error('Please log in first.');
+  if (!canManageGear(state.currentUser, gear)) {
+    throw new Error('Forbidden (403): only Admin or the equipment owner can mark this item as returned.');
+  }
+
+  if (IS_STATIC_DEMO) {
+    const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+    state.gears[idx] = {
+      ...state.gears[idx],
+      status: 'Available',
+      renterId: null,
+      renterName: null,
+      rentalDays: null,
+      returnDate: null,
+      rentalTotal: null
+    };
+    saveDemoGears(state.gears);
+    return state.gears[idx];
+  }
+
+  const updated = await apiFetch(`/api/gears/${id}/return`, {
+    method: 'POST'
+  });
+  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+  if (idx !== -1) state.gears[idx] = normalizeGear(updated);
+  return state.gears[idx];
+}
+
 export function restoreSession() {
   const raw = localStorage.getItem(AUTH_STORAGE_KEY);
   if (!raw) return;
@@ -247,38 +448,73 @@ export function restoreSession() {
   }
 }
 
-export async function authenticate({ mode, name, email, password }) {
+export async function authenticate({ mode, role = 'renter', name, email, password }) {
   if (IS_STATIC_DEMO) {
     const cleanEmail = String(email ?? '').trim().toLowerCase();
+    const cleanPassword = String(password ?? '');
     if (!cleanEmail.includes('@')) {
       throw new Error('Valid email is required.');
     }
-    if (String(password ?? '').length < 6) {
+    if (cleanPassword.length < 6) {
       throw new Error('Password must be at least 6 characters.');
     }
 
-    let user;
-    if (cleanEmail === 'alice@gearshare.local') {
-      user = { id: 1, name: 'Alice Santos', email: cleanEmail };
-    } else if (cleanEmail === 'bob@gearshare.local') {
-      user = { id: 2, name: 'Bob Reyes', email: cleanEmail };
-    } else {
-      const displayName =
-        mode === 'register' && String(name ?? '').trim().length >= 2
-          ? String(name).trim()
-          : cleanEmail.split('@')[0];
-      user = { id: Date.now(), name: displayName, email: cleanEmail };
+    const users = getDemoUsers();
+
+    if (mode === 'register') {
+      const cleanName = String(name ?? '').trim();
+      if (cleanName.length < 2) {
+        throw new Error('Full name must be at least 2 characters.');
+      }
+      if (users.some((u) => u.email === cleanEmail)) {
+        throw new Error('Email is already registered.');
+      }
+      const cleanRole = role === 'admin' ? 'admin' : role === 'owner' ? 'owner' : 'renter';
+      const newUser = {
+        id: Date.now(),
+        name: cleanName,
+        email: cleanEmail,
+        password: cleanPassword,
+        role: cleanRole
+      };
+      users.push(newUser);
+      saveDemoUsers(users);
+
+      const publicUser = {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role
+      };
+      const data = { token: 'demo-static-token', user: publicUser };
+      state.token = data.token;
+      state.currentUser = publicUser;
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
+      return data;
     }
 
-    const data = { token: 'demo-static-token', user };
+    const found = users.find(
+      (u) => u.email === cleanEmail && u.password === cleanPassword
+    );
+    if (!found) {
+      throw new Error('Invalid email or password. Please register first if you have no account.');
+    }
+
+    const publicUser = {
+      id: found.id,
+      name: found.name,
+      email: found.email,
+      role: found.role || 'renter'
+    };
+    const data = { token: 'demo-static-token', user: publicUser };
     state.token = data.token;
-    state.currentUser = data.user;
+    state.currentUser = publicUser;
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
     return data;
   }
 
   const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-  const payload = mode === 'register' ? { name, email, password } : { email, password };
+  const payload = mode === 'register' ? { name, email, password, role } : { email, password };
   const data = await apiFetch(endpoint, {
     method: 'POST',
     body: JSON.stringify(payload)
@@ -292,5 +528,7 @@ export async function authenticate({ mode, name, email, password }) {
 export function logout() {
   state.token = null;
   state.currentUser = null;
+  state.editingId = null;
+  state.isCreating = false;
   localStorage.removeItem(AUTH_STORAGE_KEY);
 }

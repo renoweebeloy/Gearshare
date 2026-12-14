@@ -16,14 +16,13 @@
       <nav aria-label="Main Navigation" class="main-nav">
         <a href="#list-section">Browse Gear</a>
         <a href="#detail-section">Details &amp; Estimator</a>
-        <a href="#form-section">Post Gear</a>
-        <a href="#auth-section" id="nav-auth-link">Login / Register</a>
+        <a href="./login.html" id="nav-auth-link">Login / Register</a>
       </nav>
     </div>
   </header>
 
   <main class="container">
-    <!-- Hero / Media Showcase (Activity 1 Image + Video requirement) -->
+    <!-- Hero / Media Showcase -->
     <section class="hero card" aria-labelledby="hero-heading">
       <div class="hero-text">
         <h2 id="hero-heading">Rent Campus Gear Without Buying Brand New</h2>
@@ -50,29 +49,15 @@
       </figure>
     </section>
 
-    <!-- Primary Two-Column Workspace -->
+    <!-- Two-Column Workspace: Left = Equipment List, Right = Details & Rent -->
     <div class="app-grid">
-      <!-- Left: List & Detail -->
-      <div class="primary-col">
-        <section id="list-section" class="card" aria-label="Equipment Listings">
-          <div id="gear-list-container"></div>
-        </section>
+      <section id="list-section" class="card" aria-label="Equipment Listings">
+        <div id="gear-list-container"></div>
+      </section>
 
-        <section id="detail-section" class="card" aria-label="Selected Gear Detail and Rental Calculator">
-          <div id="gear-detail-container"></div>
-        </section>
-      </div>
-
-      <!-- Right: Create/Edit Form & Login/Register -->
-      <aside class="side-col">
-        <section id="form-section" class="card" aria-label="Create or Edit Equipment">
-          <div id="gear-form-container"></div>
-        </section>
-
-        <section id="auth-section" class="card" aria-label="User Authentication">
-          <div id="auth-container"></div>
-        </section>
-      </aside>
+      <section id="detail-section" class="card" aria-label="Selected Gear Detail and Rental Calculator">
+        <div id="gear-detail-container"></div>
+      </section>
     </div>
   </main>
 
