@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GearShare — Campus &amp; Local Equipment Rental Board</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1>GearShare</h1>
+        <p class="tagline">Campus &amp; Local Equipment Rental Board</p>
+      </div>
+      <nav aria-label="Main Navigation" class="main-nav">
+        <a href="#list-section">Browse Gear</a>
+        <a href="#detail-section">Details &amp; Estimator</a>
+        <a href="#form-section">Post Gear</a>
+        <a href="#auth-section" id="nav-auth-link">Login / Register</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero / Media Showcase (Activity 1 Image + Video requirement) -->
+    <section class="hero card" aria-labelledby="hero-heading">
+      <div class="hero-text">
+        <h2 id="hero-heading">Rent Campus Gear Without Buying Brand New</h2>
+        <p>
+          Borrow cameras, tripods, calculators, and lab equipment from verified local students.
+          Transparent daily rates, refundable deposits, and instant late-fee estimates.
+        </p>
+        <figure class="media-figure">
+          <img
+            src="./assets/camera-sample.jpg"
+            alt="Sample DSLR camera kit available for student rental on GearShare"
+            class="hero-img"
+          />
+          <figcaption>Figure 1: Sample verified student equipment ready for short-term rental.</figcaption>
+        </figure>
+      </div>
+
+      <figure class="media-figure">
+        <video controls preload="metadata" class="hero-video" poster="./assets/camera-sample.jpg">
+          <source src="./assets/gear-condition.mp4" type="video/mp4" />
+          Your browser does not support HTML5 video playback.
+        </video>
+        <figcaption>Caption: Quick 5-second equipment condition check before handoff.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Primary Two-Column Workspace -->
+    <div class="app-grid">
+      <!-- Left: List & Detail -->
+      <div class="primary-col">
+        <section id="list-section" class="card" aria-label="Equipment Listings">
+          <div id="gear-list-container"></div>
+        </section>
+
+        <section id="detail-section" class="card" aria-label="Selected Gear Detail and Rental Calculator">
+          <div id="gear-detail-container"></div>
+        </section>
+      </div>
+
+      <!-- Right: Create/Edit Form & Login/Register -->
+      <aside class="side-col">
+        <section id="form-section" class="card" aria-label="Create or Edit Equipment">
+          <div id="gear-form-container"></div>
+        </section>
+
+        <section id="auth-section" class="card" aria-label="User Authentication">
+          <div id="auth-container"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>GearShare &copy; 2026 — ITPFE 1 Web Systems and Technologies 2</p>
+    </div>
+  </footer>
+
+  <!-- Activity 1 starter script (change to ./js/controller.js in Activity 3) -->
+<script type="module" src="./js/controller.js"></script>
+</body>
+</html>
