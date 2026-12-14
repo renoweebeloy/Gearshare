@@ -29,14 +29,6 @@ class GearDetailView extends View {
       <p style="margin: 0.6rem 0;">${gear.description || 'Well-maintained student equipment available for campus pickup.'}</p>
       <p><small>Available starting: <strong>${formatDate(gear.availableFrom)}</strong></small></p>
 
-      <figure class="media-figure" style="margin: 0.75rem 0;">
-        <video controls preload="metadata" class="detail-video" poster="${gear.imageUrl || './assets/camera-sample.jpg'}">
-          <source src="./assets/gear-condition.mp4" type="video/mp4" />
-          Your browser does not support HTML5 video playback.
-        </video>
-        <figcaption>Condition clip for ${gear.title}.</figcaption>
-      </figure>
-
       <div class="btn-row" style="margin: 0.75rem 0;">
         <button type="button" class="btn btn-secondary btn-edit-gear" data-id="${gear.id}">
           Edit Listing

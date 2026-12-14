@@ -14,4 +14,4 @@
 | 8 | Activity 6 | [Name] | Gemini | Enforce record ownership on PUT and DELETE `/api/gears/:id` | Added `existing.owner_id !== req.user.id` check returning `403 Forbidden` | Kept | Verified with Bob's token against Alice's listing in `requests.http` |
 
 ## What the AI Got Wrong (Required for Section 10.1)
-- **Example:** [Describe one real issue you encountered while testing and explain how your team caught and fixed it.]
+- **Example:** [Describe one real issue you encountered while testing—for example, forgetting `gear-condition.mp4` or an initial path/port mismatch—and explain how your team caught and fixed it.]
