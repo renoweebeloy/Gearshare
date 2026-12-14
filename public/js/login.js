@@ -1,13 +1,20 @@
 import * as model from './model.js';
 
-const authForm = document.querySelector('#auth-form') || document.querySelector('form');
+const authForm =
+  document.querySelector('#login-page-form') ||
+  document.querySelector('#auth-form') ||
+  document.querySelector('form');
 const modeTabs = document.querySelectorAll('[data-mode]');
 const toggleModeBtn = document.querySelector('#toggle-auth-mode');
 
 const nameGroup =
-  document.querySelector('#name-group') || document.querySelector('#auth-name-group');
+  document.querySelector('#name-field') ||
+  document.querySelector('#name-group') ||
+  document.querySelector('#auth-name-group');
 const roleGroup =
-  document.querySelector('#role-group') || document.querySelector('#auth-role-group');
+  document.querySelector('#role-field') ||
+  document.querySelector('#role-group') ||
+  document.querySelector('#auth-role-group');
 
 const nameInput =
   document.querySelector('#auth-name') || authForm?.querySelector('[name="name"]');
@@ -20,6 +27,7 @@ const headingEl = document.querySelector('#auth-heading');
 const submitBtn =
   document.querySelector('#auth-submit-btn') || authForm?.querySelector('button[type="submit"]');
 const messageBox =
+  document.querySelector('#auth-feedback') ||
   document.querySelector('#auth-message') ||
   document.querySelector('#auth-error') ||
   document.querySelector('.error-slot');
@@ -61,6 +69,7 @@ function updateModeUI(mode) {
   });
 
   if (nameGroup) {
+    nameGroup.classList.toggle('hidden', !isRegister);
     nameGroup.style.display = isRegister ? '' : 'none';
   }
   if (nameInput) {
@@ -68,6 +77,7 @@ function updateModeUI(mode) {
   }
 
   if (roleGroup) {
+    roleGroup.classList.toggle('hidden', !isRegister);
     roleGroup.style.display = isRegister ? '' : 'none';
   }
 
