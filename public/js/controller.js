@@ -2,7 +2,6 @@ import * as model from './model.js';
 import gearListView from './views/GearListView.js';
 import gearDetailView from './views/GearDetailView.js';
 import { showLogoutConfirm } from './logout.js';
-import { initNotifications, syncNotificationsUI } from './notifications.js';
 
 let ownerViewMode = 'create';
 
@@ -79,8 +78,6 @@ function renderAuthOnly() {
       navRegisterLink.style.display = '';
     }
   }
-
-  syncNotificationsUI({ showToasts: true });
 }
 
 function renderAll() {
@@ -126,8 +123,7 @@ async function controlRentGear(id) {
     await model.rentGear(id);
     renderListOnly();
     renderDetailOnly();
-    gearDetailView.renderSuccess('Rental request confirmed! Owner has been notified.');
-    await syncNotificationsUI({ showToasts: false });
+    gearDetailView.renderSuccess('Rental request confirmed! Status updated to Rented Out.');
   } catch (err) {
     gearDetailView.renderError(err.message);
   }
@@ -138,8 +134,7 @@ async function controlReturnGear(id) {
     await model.returnGear(id);
     renderListOnly();
     renderDetailOnly();
-    gearDetailView.renderSuccess('Equipment marked as returned and renter has been notified.');
-    await syncNotificationsUI({ showToasts: false });
+    gearDetailView.renderSuccess('Equipment marked as returned and is now Available.');
   } catch (err) {
     gearDetailView.renderError(err.message);
   }
@@ -172,15 +167,14 @@ async function controlSaveGear(formData) {
       ownerViewMode = 'manage';
       renderListOnly();
       renderDetailOnly();
-      gearDetailView.renderSuccess('Equipment & picture updated! Notification sent.');
+      gearDetailView.renderSuccess('Equipment & picture updated successfully!');
     } else {
       await model.createGear(formData);
       ownerViewMode = 'create';
       renderListOnly();
       renderDetailOnly();
-      gearDetailView.renderSuccess('New equipment posted! Students have been notified.');
+      gearDetailView.renderSuccess('New equipment posted for rent!');
     }
-    await syncNotificationsUI({ showToasts: false });
   } catch (err) {
     gearDetailView.renderError(err.message);
   }
@@ -208,7 +202,6 @@ function controlLogout() {
 
 async function init() {
   model.restoreSession();
-  initNotifications({ onSelectGear: controlSelectGear });
   renderAuthOnly();
   gearListView.renderSpinner('Loading equipment listings...');
   try {
