@@ -116,6 +116,158 @@ const SEED_DEMO_GEARS = [
     rentalDays: null,
     returnDate: null,
     rentalTotal: null
+  },
+  {
+    id: 5,
+    title: 'Sony ZV-1 Vlogging Camera',
+    category: 'Camera & Video',
+    dailyRate: 350,
+    deposit: 1000,
+    condition: 'Like New',
+    availableFrom: '2026-12-16',
+    description: 'Compact 4K video camera with directional windscreen for student vlogs and presentations.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 6,
+    title: 'GoPro HERO11 Black Action Cam',
+    category: 'Camera & Video',
+    dailyRate: 280,
+    deposit: 800,
+    condition: 'Good',
+    availableFrom: '2026-12-16',
+    description: 'Waterproof action camera with chest mount and extra rechargeable battery.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 7,
+    title: 'Ulanzi MT-44 Extendable Tripod',
+    category: 'Camera & Video',
+    dailyRate: 90,
+    deposit: 200,
+    condition: 'Like New',
+    availableFrom: '2026-12-15',
+    description: 'Lightweight phone and camera tripod extending up to 146cm with built-in phone holder.',
+    imageUrl: './assets/tripod-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 8,
+    title: 'LED Ring Light & Desk Stand Set',
+    category: 'Audio & Lighting',
+    dailyRate: 150,
+    deposit: 300,
+    condition: 'Like New',
+    availableFrom: '2026-12-16',
+    description: '10-inch dimmable ring light with adjustable stand for video shoots and demos.',
+    imageUrl: './assets/mic-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 9,
+    title: 'Casio fx-570EX ClassWiz Calculator',
+    category: 'Academic & Lab',
+    dailyRate: 50,
+    deposit: 150,
+    condition: 'Like New',
+    availableFrom: '2026-12-15',
+    description: 'High-resolution LCD scientific calculator with spreadsheet and matrix functions.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 10,
+    title: 'TI-84 Plus Graphing Calculator',
+    category: 'Academic & Lab',
+    dailyRate: 100,
+    deposit: 400,
+    condition: 'Good',
+    availableFrom: '2026-12-17',
+    description: 'Programmable graphing calculator with USB cable for calculus and statistics.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 11,
+    title: 'Arduino Uno R3 & Breadboard Starter Kit',
+    category: 'Academic & Lab',
+    dailyRate: 120,
+    deposit: 350,
+    condition: 'Like New',
+    availableFrom: '2026-12-15',
+    description: 'Includes Arduino Uno board, 830-point breadboard, jumper wires, LEDs, and sensors.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 12,
+    title: 'Digital Multimeter & Soldering Lab Kit',
+    category: 'Academic & Lab',
+    dailyRate: 100,
+    deposit: 300,
+    condition: 'Good',
+    availableFrom: '2026-12-16',
+    description: 'Hardware troubleshooting kit with digital multimeter, 60W soldering iron, and stand.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
   }
 ];
 
@@ -180,20 +332,52 @@ async function fetchSyncedGears() {
       await cloudPut('gears', seeded);
       return seeded;
     }
-    const list = Array.isArray(data) ? data : Object.values(data);
-    return list.filter(Boolean).map(normalizeGear);
+
+    const list = (Array.isArray(data) ? data : Object.values(data))
+      .filter(Boolean)
+      .map(normalizeGear);
+
+    let added = false;
+    for (const seedItem of SEED_DEMO_GEARS) {
+      if (!list.some((g) => String(g.id) === String(seedItem.id))) {
+        list.push(normalizeGear(seedItem));
+        added = true;
+      }
+    }
+
+    if (added) {
+      await cloudPut('gears', list);
+    }
+
+    return list;
   }
 
+  let localList = [];
   const saved = localStorage.getItem(DEMO_GEARS_KEY);
   if (saved) {
     try {
-      return JSON.parse(saved).map(normalizeGear);
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        localList = parsed.map(normalizeGear);
+      }
     } catch {
       localStorage.removeItem(DEMO_GEARS_KEY);
     }
   }
-  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(SEED_DEMO_GEARS));
-  return SEED_DEMO_GEARS.map(normalizeGear);
+
+  let added = false;
+  for (const seedItem of SEED_DEMO_GEARS) {
+    if (!localList.some((g) => String(g.id) === String(seedItem.id))) {
+      localList.push(normalizeGear(seedItem));
+      added = true;
+    }
+  }
+
+  if (added) {
+    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(localList));
+  }
+
+  return localList;
 }
 
 async function persistSyncedGears(list) {

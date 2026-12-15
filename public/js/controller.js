@@ -1,8 +1,8 @@
 import * as model from './model.js';
 import gearListView from './views/GearListView.js';
 import gearDetailView from './views/GearDetailView.js';
+import { showLogoutConfirm } from './logout.js';
 
-// Default mode sa Owner/Admin pag log in kay 'create' (Post Equipment for Rent)
 let ownerViewMode = 'create';
 
 function renderListOnly() {
@@ -45,22 +45,38 @@ function renderDetailOnly() {
 
 function renderAuthOnly() {
   const navAuthLink = document.querySelector('#nav-auth-link');
+  const navRegisterLink = document.querySelector('#nav-register-link');
   if (!navAuthLink) return;
 
   if (model.state.currentUser) {
     const firstName = model.state.currentUser.name.split(' ')[0];
     const roleMap = { admin: 'Admin', owner: 'Owner', renter: 'Renter' };
     const roleTag = roleMap[model.state.currentUser.role] || 'User';
-    navAuthLink.textContent = `Logout (${firstName} • ${roleTag})`;
+    navAuthLink.innerHTML = `<span>Logout (${firstName} &bull; ${roleTag})</span>`;
     navAuthLink.href = '#';
     navAuthLink.onclick = (e) => {
       e.preventDefault();
       controlLogout();
     };
+    if (navRegisterLink) {
+      navRegisterLink.classList.add('hidden');
+      navRegisterLink.style.display = 'none';
+    }
   } else {
-    navAuthLink.textContent = 'Login / Register';
-    navAuthLink.href = './login.html';
+    navAuthLink.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+        <polyline points="10 17 15 12 10 7"/>
+        <line x1="15" y1="12" x2="3" y2="12"/>
+      </svg>
+      <span>Login</span>
+    `;
+    navAuthLink.href = './login.html?mode=login';
     navAuthLink.onclick = null;
+    if (navRegisterLink) {
+      navRegisterLink.classList.remove('hidden');
+      navRegisterLink.style.display = '';
+    }
   }
 }
 
@@ -177,15 +193,18 @@ async function controlDeleteGear(id) {
 }
 
 function controlLogout() {
-  model.logout();
-  ownerViewMode = 'create';
-  renderAll();
+  showLogoutConfirm(() => {
+    model.logout();
+    ownerViewMode = 'create';
+    renderAll();
+  });
 }
 
 async function init() {
+  model.restoreSession();
+  renderAuthOnly();
   gearListView.renderSpinner('Loading equipment listings...');
   try {
-    model.restoreSession();
     ownerViewMode = 'create';
     await model.loadGears();
     renderAll();
@@ -205,17 +224,5 @@ async function init() {
     controlReturnGear
   );
 }
-setInterval(async () => {
-    const isTypingSearch = document.activeElement?.id === 'gear-search-input';
-    if (isTypingSearch) return;
-    try {
-      await model.loadGears();
-      renderListOnly();
-      if (ownerViewMode !== 'edit' && ownerViewMode !== 'create') {
-        renderDetailOnly();
-      }
-    } catch {
-    }
-  }, 5000);
 
-init();S
+init();
