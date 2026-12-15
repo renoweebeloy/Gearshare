@@ -4,6 +4,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 :root {
   --blue-sky: #38bdf8;
   --blue-mid: #0284c7;
@@ -41,12 +45,21 @@ body {
   display: none !important;
 }
 
-/* ===== SITE HEADER & NAVIGATION ===== */
+/* ===== SITE HEADER & NAVIGATION (STICKY ON SCROLL) ===== */
 .site-header {
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
   background: linear-gradient(180deg, #38bdf8 0%, #0284c7 48%, #1565c0 100%);
   color: #ffffff;
   padding: 1.15rem 0;
   box-shadow: 0 4px 16px rgba(21, 101, 192, 0.22);
+}
+
+#list-section,
+#detail-section {
+  scroll-margin-top: 6rem;
 }
 
 .header-inner {
@@ -245,7 +258,7 @@ main.container {
 
   #detail-section {
     position: sticky;
-    top: 1.25rem;
+    top: 6rem;
   }
 }
 
@@ -1293,7 +1306,7 @@ main.container {
 
 .notif-toast-container {
   position: fixed;
-  top: 76px;
+  top: 86px;
   right: 18px;
   display: flex;
   flex-direction: column;
