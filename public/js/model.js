@@ -5,6 +5,7 @@ const CLOUD_DB_URL = 'https://gearshare-sync-default-rtdb.asia-southeast1.fireba
 const AUTH_STORAGE_KEY = 'gearshare_auth_v1';
 const DEMO_GEARS_KEY = 'gearshare_demo_gears_v1';
 const DEMO_USERS_KEY = 'gearshare_demo_users_v1';
+const DEMO_NOTIFS_KEY = 'gearshare_demo_notifs_v1';
 
 const HAS_CLOUD_SYNC =
   CLOUD_DB_URL.startsWith('https://') && !CLOUD_DB_URL.includes('PASTE_YOUR_FIREBASE_URL');
@@ -116,6 +117,158 @@ const SEED_DEMO_GEARS = [
     rentalDays: null,
     returnDate: null,
     rentalTotal: null
+  },
+  {
+    id: 5,
+    title: 'Sony ZV-1 Vlogging Camera',
+    category: 'Camera & Video',
+    dailyRate: 350,
+    deposit: 1000,
+    condition: 'Like New',
+    availableFrom: '2026-12-16',
+    description: 'Compact 4K video camera with directional windscreen for student vlogs and presentations.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 6,
+    title: 'GoPro HERO11 Black Action Cam',
+    category: 'Camera & Video',
+    dailyRate: 280,
+    deposit: 800,
+    condition: 'Good',
+    availableFrom: '2026-12-16',
+    description: 'Waterproof action camera with chest mount and extra rechargeable battery.',
+    imageUrl: './assets/camera-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 7,
+    title: 'Ulanzi MT-44 Extendable Tripod',
+    category: 'Camera & Video',
+    dailyRate: 90,
+    deposit: 200,
+    condition: 'Like New',
+    availableFrom: '2026-12-15',
+    description: 'Lightweight phone and camera tripod extending up to 146cm with built-in phone holder.',
+    imageUrl: './assets/tripod-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 8,
+    title: 'LED Ring Light & Desk Stand Set',
+    category: 'Audio & Lighting',
+    dailyRate: 150,
+    deposit: 300,
+    condition: 'Like New',
+    availableFrom: '2026-12-16',
+    description: '10-inch dimmable ring light with adjustable stand for video shoots and demos.',
+    imageUrl: './assets/mic-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 9,
+    title: 'Casio fx-570EX ClassWiz Calculator',
+    category: 'Academic & Lab',
+    dailyRate: 50,
+    deposit: 150,
+    condition: 'Like New',
+    availableFrom: '2026-12-15',
+    description: 'High-resolution LCD scientific calculator with spreadsheet and matrix functions.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 10,
+    title: 'TI-84 Plus Graphing Calculator',
+    category: 'Academic & Lab',
+    dailyRate: 100,
+    deposit: 400,
+    condition: 'Good',
+    availableFrom: '2026-12-17',
+    description: 'Programmable graphing calculator with USB cable for calculus and statistics.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 11,
+    title: 'Arduino Uno R3 & Breadboard Starter Kit',
+    category: 'Academic & Lab',
+    dailyRate: 120,
+    deposit: 350,
+    condition: 'Like New',
+    availableFrom: '2026-12-15',
+    description: 'Includes Arduino Uno board, 830-point breadboard, jumper wires, LEDs, and sensors.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
+  },
+  {
+    id: 12,
+    title: 'Digital Multimeter & Soldering Lab Kit',
+    category: 'Academic & Lab',
+    dailyRate: 100,
+    deposit: 300,
+    condition: 'Good',
+    availableFrom: '2026-12-16',
+    description: 'Hardware troubleshooting kit with digital multimeter, 60W soldering iron, and stand.',
+    imageUrl: './assets/calculator-sample.jpg',
+    ownerId: 2,
+    ownerName: 'Alice Santos',
+    status: 'Available',
+    renterId: null,
+    renterName: null,
+    rentalDays: null,
+    returnDate: null,
+    rentalTotal: null
   }
 ];
 
@@ -153,7 +306,6 @@ function normalizeGear(item) {
   };
 }
 
-// --- CLOUD (FIREBASE) STORAGE HELPERS ---
 async function cloudGet(path) {
   const cleanBase = CLOUD_DB_URL.replace(/\/+$/, '');
   const res = await fetch(`${cleanBase}/${path}.json`);
@@ -172,6 +324,157 @@ async function cloudPut(path, payload) {
   return res.json();
 }
 
+async function fetchRawNotifications() {
+  if (HAS_CLOUD_SYNC) {
+    try {
+      const data = await cloudGet('notifications');
+      if (!data) return [];
+      const list = (Array.isArray(data) ? data : Object.values(data)).filter(Boolean);
+      localStorage.setItem(DEMO_NOTIFS_KEY, JSON.stringify(list));
+      return list;
+    } catch {
+      // Fallback to localStorage if offline
+    }
+  }
+  try {
+    const saved = localStorage.getItem(DEMO_NOTIFS_KEY);
+    const parsed = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function persistRawNotifications(list) {
+  const trimmed = list.slice(0, 60);
+  localStorage.setItem(DEMO_NOTIFS_KEY, JSON.stringify(trimmed));
+  if (HAS_CLOUD_SYNC) {
+    try {
+      await cloudPut('notifications', trimmed);
+    } catch {
+      // Keep local cache if offline
+    }
+  }
+}
+
+async function pushNotification({ recipientId, recipientRole, title, message, gearId }) {
+  const list = await fetchRawNotifications();
+  const entry = {
+    id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    recipientId: recipientId ?? null,
+    recipientRole: recipientRole || 'all',
+    senderId: state.currentUser?.id ?? null,
+    title: title || 'GearShare Update',
+    message,
+    gearId: gearId ?? null,
+    createdAt: new Date().toISOString(),
+    readBy: [],
+    hiddenBy: []
+  };
+  list.unshift(entry);
+  await persistRawNotifications(list);
+  return entry;
+}
+
+function isNotificationForUser(notif, user) {
+  if (!notif || !user) return false;
+  const hiddenBy = Array.isArray(notif.hiddenBy) ? notif.hiddenBy : [];
+  if (hiddenBy.some((id) => String(id) === String(user.id))) return false;
+  if (String(notif.senderId) === String(user.id)) return false;
+
+  if (user.role === 'admin') {
+    return (
+      String(notif.recipientId) === String(user.id) ||
+      notif.recipientRole === 'owner' ||
+      notif.recipientRole === 'admin'
+    );
+  }
+
+  if (user.role === 'owner') {
+    return String(notif.recipientId) === String(user.id);
+  }
+
+  return (
+    String(notif.recipientId) === String(user.id) ||
+    notif.recipientId === 'all_renters'
+  );
+}
+
+export async function loadUserNotifications() {
+  const user = state.currentUser;
+  if (!user) return [];
+  const all = await fetchRawNotifications();
+  return all
+    .filter((n) => isNotificationForUser(n, user))
+    .map((n) => {
+      const readBy = Array.isArray(n.readBy) ? n.readBy : [];
+      return {
+        ...n,
+        isRead: readBy.some((id) => String(id) === String(user.id))
+      };
+    });
+}
+
+export async function markNotificationRead(notifId) {
+  const user = state.currentUser;
+  if (!user || !notifId) return;
+  const all = await fetchRawNotifications();
+  let changed = false;
+  for (const n of all) {
+    if (String(n.id) === String(notifId)) {
+      const readBy = Array.isArray(n.readBy) ? n.readBy : [];
+      if (!readBy.some((id) => String(id) === String(user.id))) {
+        readBy.push(user.id);
+        n.readBy = readBy;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    await persistRawNotifications(all);
+  }
+}
+
+export async function markAllNotificationsRead() {
+  const user = state.currentUser;
+  if (!user) return;
+  const all = await fetchRawNotifications();
+  let changed = false;
+  for (const n of all) {
+    if (isNotificationForUser(n, user)) {
+      const readBy = Array.isArray(n.readBy) ? n.readBy : [];
+      if (!readBy.some((id) => String(id) === String(user.id))) {
+        readBy.push(user.id);
+        n.readBy = readBy;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    await persistRawNotifications(all);
+  }
+}
+
+export async function clearUserNotifications() {
+  const user = state.currentUser;
+  if (!user) return;
+  const all = await fetchRawNotifications();
+  let changed = false;
+  for (const n of all) {
+    if (isNotificationForUser(n, user)) {
+      const hiddenBy = Array.isArray(n.hiddenBy) ? n.hiddenBy : [];
+      if (!hiddenBy.some((id) => String(id) === String(user.id))) {
+        hiddenBy.push(user.id);
+        n.hiddenBy = hiddenBy;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    await persistRawNotifications(all);
+  }
+}
+
 async function fetchSyncedGears() {
   if (HAS_CLOUD_SYNC) {
     const data = await cloudGet('gears');
@@ -180,20 +483,52 @@ async function fetchSyncedGears() {
       await cloudPut('gears', seeded);
       return seeded;
     }
-    const list = Array.isArray(data) ? data : Object.values(data);
-    return list.filter(Boolean).map(normalizeGear);
+
+    const list = (Array.isArray(data) ? data : Object.values(data))
+      .filter(Boolean)
+      .map(normalizeGear);
+
+    let added = false;
+    for (const seedItem of SEED_DEMO_GEARS) {
+      if (!list.some((g) => String(g.id) === String(seedItem.id))) {
+        list.push(normalizeGear(seedItem));
+        added = true;
+      }
+    }
+
+    if (added) {
+      await cloudPut('gears', list);
+    }
+
+    return list;
   }
 
+  let localList = [];
   const saved = localStorage.getItem(DEMO_GEARS_KEY);
   if (saved) {
     try {
-      return JSON.parse(saved).map(normalizeGear);
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        localList = parsed.map(normalizeGear);
+      }
     } catch {
       localStorage.removeItem(DEMO_GEARS_KEY);
     }
   }
-  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(SEED_DEMO_GEARS));
-  return SEED_DEMO_GEARS.map(normalizeGear);
+
+  let added = false;
+  for (const seedItem of SEED_DEMO_GEARS) {
+    if (!localList.some((g) => String(g.id) === String(seedItem.id))) {
+      localList.push(normalizeGear(seedItem));
+      added = true;
+    }
+  }
+
+  if (added) {
+    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(localList));
+  }
+
+  return localList;
 }
 
 async function persistSyncedGears(list) {
@@ -336,6 +671,15 @@ export async function createGear(rawInput) {
     state.gears = latest;
     state.selectedId = created.id;
     state.isCreating = false;
+
+    await pushNotification({
+      recipientId: 'all_renters',
+      recipientRole: 'renter',
+      title: 'New Equipment Posted',
+      message: `${state.currentUser.name} posted "${created.title}" for ₱${created.dailyRate}/day.`,
+      gearId: created.id
+    });
+
     return created;
   }
 
@@ -375,6 +719,16 @@ export async function updateGear(id, rawInput) {
     await persistSyncedGears(latest);
     state.gears = latest;
     state.editingId = null;
+
+    const targetRenterId = latest[idx].renterId || 'all_renters';
+    await pushNotification({
+      recipientId: targetRenterId,
+      recipientRole: 'renter',
+      title: 'Equipment Updated by Owner',
+      message: `${state.currentUser.name} updated "${latest[idx].title}".`,
+      gearId: latest[idx].id
+    });
+
     return state.gears[idx];
   }
 
@@ -464,6 +818,15 @@ export async function rentGear(id) {
     };
     await persistSyncedGears(latest);
     state.gears = latest;
+
+    await pushNotification({
+      recipientId: gear.ownerId,
+      recipientRole: 'owner',
+      title: 'New Rental Request',
+      message: `${state.currentUser.name} requested to rent "${gear.title}" for ${days} day(s) (Return: ${returnDate}).`,
+      gearId: gear.id
+    });
+
     return state.gears[idx];
   }
 
@@ -488,6 +851,10 @@ export async function returnGear(id) {
       throw new Error('Forbidden (403): only Admin or the equipment owner can mark this item as returned.');
     }
 
+    const previousRenterId = latest[idx].renterId;
+    const gearTitle = latest[idx].title;
+    const gearId = latest[idx].id;
+
     latest[idx] = {
       ...latest[idx],
       status: 'Available',
@@ -499,6 +866,17 @@ export async function returnGear(id) {
     };
     await persistSyncedGears(latest);
     state.gears = latest;
+
+    if (previousRenterId) {
+      await pushNotification({
+        recipientId: previousRenterId,
+        recipientRole: 'renter',
+        title: 'Equipment Return Confirmed',
+        message: `${state.currentUser.name} confirmed the return of "${gearTitle}". Deposit clearance complete.`,
+        gearId
+      });
+    }
+
     return state.gears[idx];
   }
 
