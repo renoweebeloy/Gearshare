@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rental Requests &amp; History — GearShare</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <a href="./index.html" class="brand-home-link">
+          <h1>GearShare</h1>
+          <p class="tagline">Campus &amp; Local Equipment Rental Board</p>
+        </a>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="./index.html" class="nav-btn nav-btn-glass">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span>Browse Gear</span>
+        </a>
+
+        <a href="./index.html#detail-section" class="nav-btn nav-btn-glass">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span>Details &amp; Estimator</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container requests-page-main">
+    <section class="req-page-hero">
+      <div>
+        <span class="req-page-eyebrow" id="req-role-eyebrow">Campus Rental Records</span>
+        <h2 id="req-page-heading">Rental Requests &amp; History</h2>
+        <p id="req-page-subtitle">View complete details of rented equipment, borrower information, approvals, and official receipts.</p>
+      </div>
+      <a href="./index.html" class="btn btn-secondary req-back-btn">&larr; Back to Browse Gear</a>
+    </section>
+
+    <section class="req-stats-grid" id="req-stats-grid" aria-label="Rental summary"></section>
+
+    <section class="req-toolbar">
+      <div class="gs-req-tabs" id="req-page-tabs"></div>
+      <div class="req-search-box">
+        <input
+          type="search"
+          id="req-search-input"
+          placeholder="Search equipment, renter/owner name, or receipt code..."
+          aria-label="Search rental history"
+        />
+      </div>
+    </section>
+
+    <div id="requests-page-feedback" class="hidden"></div>
+
+    <section id="requests-history-list" class="req-history-grid" aria-live="polite">
+      <p class="muted-note">Loading rental requests and history...</p>
+    </section>
+  </main>
+
+  <script type="module" src="./js/requests-page.js"></script>
+</body>
+</html>
