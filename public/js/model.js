@@ -1,39 +1,21 @@
 import { validateGearInput, computeRentalBreakdown, computeReturnDate } from './logic.js';
-
-const CLOUD_DB_URL = 'https://gearshare-sync-default-rtdb.asia-southeast1.firebasedatabase.app';
+import { supabaseRest } from './supabaseClient.js';
 
 const AUTH_STORAGE_KEY = 'gearshare_auth_v1';
 const DEMO_GEARS_KEY = 'gearshare_demo_gears_v1';
 const DEMO_USERS_KEY = 'gearshare_demo_users_v1';
 const DEMO_NOTIFS_KEY = 'gearshare_demo_notifs_v1';
 
-const HAS_CLOUD_SYNC =
-  CLOUD_DB_URL.startsWith('https://') && !CLOUD_DB_URL.includes('PASTE_YOUR_FIREBASE_URL');
-
-const IS_STATIC_DEMO =
-  HAS_CLOUD_SYNC ||
-  window.location.hostname.includes('github.io') ||
-  window.location.port === '5500' ||
-  window.location.port === '5501' ||
-  window.location.protocol === 'file:';
-
 const SEED_DEMO_USERS = [
   {
     id: 1,
-    name: 'Admin GearShare',
-    email: 'admin@gearshare.local',
-    password: 'admin123',
-    role: 'admin'
-  },
-  {
-    id: 2,
     name: 'Alice Santos',
     email: 'alice@gearshare.local',
     password: 'password123',
     role: 'owner'
   },
   {
-    id: 3,
+    id: 2,
     name: 'Bob Reyes',
     email: 'bob@gearshare.local',
     password: 'password123',
@@ -52,7 +34,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-16',
     description: 'Includes kit lens, 2 batteries, and 64GB SD card.',
     imageUrl: './assets/camera-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -71,7 +53,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-17',
     description: 'Dual wireless microphone for campus interviews.',
     imageUrl: './assets/mic-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -90,7 +72,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-15',
     description: 'Solar + battery scientific calculator.',
     imageUrl: './assets/calculator-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -109,7 +91,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-18',
     description: 'Extends up to 170cm with phone mount included.',
     imageUrl: './assets/tripod-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -128,7 +110,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-16',
     description: 'Compact 4K video camera with directional windscreen for student vlogs and presentations.',
     imageUrl: './assets/camera-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -147,7 +129,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-16',
     description: 'Waterproof action camera with chest mount and extra rechargeable battery.',
     imageUrl: './assets/camera-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -166,7 +148,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-15',
     description: 'Lightweight phone and camera tripod extending up to 146cm with built-in phone holder.',
     imageUrl: './assets/tripod-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -185,7 +167,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-16',
     description: '10-inch dimmable ring light with adjustable stand for video shoots and demos.',
     imageUrl: './assets/mic-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -204,7 +186,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-15',
     description: 'High-resolution LCD scientific calculator with spreadsheet and matrix functions.',
     imageUrl: './assets/calculator-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -223,7 +205,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-17',
     description: 'Programmable graphing calculator with USB cable for calculus and statistics.',
     imageUrl: './assets/calculator-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -242,7 +224,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-15',
     description: 'Includes Arduino Uno board, 830-point breadboard, jumper wires, LEDs, and sensors.',
     imageUrl: './assets/calculator-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -261,7 +243,7 @@ const SEED_DEMO_GEARS = [
     availableFrom: '2026-12-16',
     description: 'Hardware troubleshooting kit with digital multimeter, 60W soldering iron, and stand.',
     imageUrl: './assets/calculator-sample.jpg',
-    ownerId: 2,
+    ownerId: 1,
     ownerName: 'Alice Santos',
     status: 'Available',
     renterId: null,
@@ -287,93 +269,106 @@ export const state = {
 };
 
 export function canManageGear(user, gear) {
-  if (!user) return false;
-  if (user.role === 'admin') return true;
-  if (!gear) return user.role === 'owner';
+  if (!user || user.role !== 'owner') return false;
+  if (!gear) return true;
   return String(gear.ownerId) === String(user.id);
 }
 
-function normalizeGear(item) {
+function mapDbRowToGear(row) {
   return {
-    ...item,
-    imageUrl: item.imageUrl || './assets/camera-sample.jpg',
-    status: item.status || 'Available',
-    renterId: item.renterId ?? null,
-    renterName: item.renterName ?? null,
-    rentalDays: item.rentalDays ?? null,
-    returnDate: item.returnDate ?? null,
-    rentalTotal: item.rentalTotal ?? null
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    dailyRate: Number(row.daily_rate ?? row.dailyRate ?? 0),
+    deposit: Number(row.deposit ?? 0),
+    condition: row.condition || 'Good',
+    availableFrom: row.available_from ?? row.availableFrom ?? '2026-12-16',
+    description: row.description || '',
+    imageUrl: row.image_url || row.imageUrl || './assets/camera-sample.jpg',
+    ownerId: row.owner_id ?? row.ownerId ?? 1,
+    ownerName: row.owner_name ?? row.ownerName ?? 'Alice Santos',
+    status: row.status || 'Available',
+    renterId: row.renter_id ?? row.renterId ?? null,
+    renterName: row.renter_name ?? row.renterName ?? null,
+    rentalDays: row.rental_days ?? row.rentalDays ?? null,
+    returnDate: row.return_date ?? row.returnDate ?? null,
+    rentalTotal:
+      row.rental_total != null
+        ? Number(row.rental_total)
+        : row.rentalTotal != null
+          ? Number(row.rentalTotal)
+          : null
   };
 }
 
-async function cloudGet(path) {
-  const cleanBase = CLOUD_DB_URL.replace(/\/+$/, '');
-  const res = await fetch(`${cleanBase}/${path}.json`);
-  if (!res.ok) throw new Error(`Cloud sync read error (${res.status})`);
-  return res.json();
+function mapDbRowToNotif(row) {
+  return {
+    id: row.id,
+    recipientId: row.recipient_id ?? row.recipientId ?? null,
+    recipientRole: row.recipient_role ?? row.recipientRole ?? 'all',
+    senderId: row.sender_id ?? row.senderId ?? null,
+    title: row.title || 'GearShare Update',
+    message: row.message || '',
+    gearId: row.gear_id ?? row.gearId ?? null,
+    readBy: Array.isArray(row.read_by) ? row.read_by : Array.isArray(row.readBy) ? row.readBy : [],
+    hiddenBy: Array.isArray(row.hidden_by)
+      ? row.hidden_by
+      : Array.isArray(row.hiddenBy)
+        ? row.hiddenBy
+        : [],
+    createdAt: row.created_at ?? row.createdAt ?? new Date().toISOString()
+  };
 }
 
-async function cloudPut(path, payload) {
-  const cleanBase = CLOUD_DB_URL.replace(/\/+$/, '');
-  const res = await fetch(`${cleanBase}/${path}.json`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  if (!res.ok) throw new Error(`Cloud sync write error (${res.status})`);
-  return res.json();
-}
-
+// --- SUPABASE NOTIFICATIONS HELPERS ---
 async function fetchRawNotifications() {
-  if (HAS_CLOUD_SYNC) {
-    try {
-      const data = await cloudGet('notifications');
-      if (!data) return [];
-      const list = (Array.isArray(data) ? data : Object.values(data)).filter(Boolean);
-      localStorage.setItem(DEMO_NOTIFS_KEY, JSON.stringify(list));
-      return list;
-    } catch {
-      // Fallback to localStorage if offline
-    }
-  }
   try {
-    const saved = localStorage.getItem(DEMO_NOTIFS_KEY);
-    const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    const rows = await supabaseRest('notifications', {
+      method: 'GET',
+      query: 'select=*&order=created_at.desc&limit=60'
+    });
+    const list = (Array.isArray(rows) ? rows : []).map(mapDbRowToNotif);
+    localStorage.setItem(DEMO_NOTIFS_KEY, JSON.stringify(list));
+    return list;
   } catch {
-    return [];
-  }
-}
-
-async function persistRawNotifications(list) {
-  const trimmed = list.slice(0, 60);
-  localStorage.setItem(DEMO_NOTIFS_KEY, JSON.stringify(trimmed));
-  if (HAS_CLOUD_SYNC) {
     try {
-      await cloudPut('notifications', trimmed);
+      const saved = localStorage.getItem(DEMO_NOTIFS_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.map(mapDbRowToNotif) : [];
     } catch {
-      // Keep local cache if offline
+      return [];
     }
   }
 }
 
 async function pushNotification({ recipientId, recipientRole, title, message, gearId }) {
-  const list = await fetchRawNotifications();
-  const entry = {
+  const payload = {
     id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    recipientId: recipientId ?? null,
-    recipientRole: recipientRole || 'all',
-    senderId: state.currentUser?.id ?? null,
+    recipient_id: recipientId != null ? String(recipientId) : null,
+    recipient_role: recipientRole || 'all',
+    sender_id: state.currentUser?.id != null ? Number(state.currentUser.id) : null,
     title: title || 'GearShare Update',
     message,
-    gearId: gearId ?? null,
-    createdAt: new Date().toISOString(),
-    readBy: [],
-    hiddenBy: []
+    gear_id: gearId != null ? Number(gearId) : null,
+    read_by: [],
+    hidden_by: []
   };
-  list.unshift(entry);
-  await persistRawNotifications(list);
-  return entry;
+
+  try {
+    const inserted = await supabaseRest('notifications', {
+      method: 'POST',
+      body: payload
+    });
+    const created = Array.isArray(inserted) && inserted[0] ? mapDbRowToNotif(inserted[0]) : mapDbRowToNotif(payload);
+    const cached = await fetchRawNotifications();
+    localStorage.setItem(DEMO_NOTIFS_KEY, JSON.stringify([created, ...cached].slice(0, 60)));
+    return created;
+  } catch {
+    const fallback = mapDbRowToNotif({ ...payload, created_at: new Date().toISOString() });
+    const cached = await fetchRawNotifications();
+    localStorage.setItem(DEMO_NOTIFS_KEY, JSON.stringify([fallback, ...cached].slice(0, 60)));
+    return fallback;
+  }
 }
 
 function isNotificationForUser(notif, user) {
@@ -381,14 +376,6 @@ function isNotificationForUser(notif, user) {
   const hiddenBy = Array.isArray(notif.hiddenBy) ? notif.hiddenBy : [];
   if (hiddenBy.some((id) => String(id) === String(user.id))) return false;
   if (String(notif.senderId) === String(user.id)) return false;
-
-  if (user.role === 'admin') {
-    return (
-      String(notif.recipientId) === String(user.id) ||
-      notif.recipientRole === 'owner' ||
-      notif.recipientRole === 'admin'
-    );
-  }
 
   if (user.role === 'owner') {
     return String(notif.recipientId) === String(user.id);
@@ -419,19 +406,17 @@ export async function markNotificationRead(notifId) {
   const user = state.currentUser;
   if (!user || !notifId) return;
   const all = await fetchRawNotifications();
-  let changed = false;
-  for (const n of all) {
-    if (String(n.id) === String(notifId)) {
-      const readBy = Array.isArray(n.readBy) ? n.readBy : [];
-      if (!readBy.some((id) => String(id) === String(user.id))) {
-        readBy.push(user.id);
-        n.readBy = readBy;
-        changed = true;
-      }
-    }
-  }
-  if (changed) {
-    await persistRawNotifications(all);
+  const target = all.find((n) => String(n.id) === String(notifId));
+  if (!target) return;
+
+  const readBy = Array.isArray(target.readBy) ? [...target.readBy] : [];
+  if (!readBy.some((id) => String(id) === String(user.id))) {
+    readBy.push(user.id);
+    await supabaseRest('notifications', {
+      method: 'PATCH',
+      query: `id=eq.${encodeURIComponent(notifId)}`,
+      body: { read_by: readBy }
+    }).catch(() => {});
   }
 }
 
@@ -439,19 +424,18 @@ export async function markAllNotificationsRead() {
   const user = state.currentUser;
   if (!user) return;
   const all = await fetchRawNotifications();
-  let changed = false;
   for (const n of all) {
     if (isNotificationForUser(n, user)) {
-      const readBy = Array.isArray(n.readBy) ? n.readBy : [];
+      const readBy = Array.isArray(n.readBy) ? [...n.readBy] : [];
       if (!readBy.some((id) => String(id) === String(user.id))) {
         readBy.push(user.id);
-        n.readBy = readBy;
-        changed = true;
+        await supabaseRest('notifications', {
+          method: 'PATCH',
+          query: `id=eq.${encodeURIComponent(n.id)}`,
+          body: { read_by: readBy }
+        }).catch(() => {});
       }
     }
-  }
-  if (changed) {
-    await persistRawNotifications(all);
   }
 }
 
@@ -459,140 +443,78 @@ export async function clearUserNotifications() {
   const user = state.currentUser;
   if (!user) return;
   const all = await fetchRawNotifications();
-  let changed = false;
   for (const n of all) {
     if (isNotificationForUser(n, user)) {
-      const hiddenBy = Array.isArray(n.hiddenBy) ? n.hiddenBy : [];
+      const hiddenBy = Array.isArray(n.hiddenBy) ? [...n.hiddenBy] : [];
       if (!hiddenBy.some((id) => String(id) === String(user.id))) {
         hiddenBy.push(user.id);
-        n.hiddenBy = hiddenBy;
-        changed = true;
+        await supabaseRest('notifications', {
+          method: 'PATCH',
+          query: `id=eq.${encodeURIComponent(n.id)}`,
+          body: { hidden_by: hiddenBy }
+        }).catch(() => {});
       }
     }
   }
-  if (changed) {
-    await persistRawNotifications(all);
-  }
 }
 
+// --- SUPABASE GEARS & USERS HELPERS ---
 async function fetchSyncedGears() {
-  if (HAS_CLOUD_SYNC) {
-    const data = await cloudGet('gears');
-    if (!data) {
-      const seeded = SEED_DEMO_GEARS.map(normalizeGear);
-      await cloudPut('gears', seeded);
-      return seeded;
+  try {
+    const rows = await supabaseRest('gears', {
+      method: 'GET',
+      query: 'select=*&order=id.asc'
+    });
+    const list = (Array.isArray(rows) ? rows : []).map(mapDbRowToGear);
+    if (list.length > 0) {
+      localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(list));
+      return list;
     }
-
-    const list = (Array.isArray(data) ? data : Object.values(data))
-      .filter(Boolean)
-      .map(normalizeGear);
-
-    let added = false;
-    for (const seedItem of SEED_DEMO_GEARS) {
-      if (!list.some((g) => String(g.id) === String(seedItem.id))) {
-        list.push(normalizeGear(seedItem));
-        added = true;
+  } catch {
+    const saved = localStorage.getItem(DEMO_GEARS_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(mapDbRowToGear);
+        }
+      } catch {
+        localStorage.removeItem(DEMO_GEARS_KEY);
       }
     }
-
-    if (added) {
-      await cloudPut('gears', list);
-    }
-
-    return list;
   }
 
-  let localList = [];
-  const saved = localStorage.getItem(DEMO_GEARS_KEY);
-  if (saved) {
-    try {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        localList = parsed.map(normalizeGear);
-      }
-    } catch {
-      localStorage.removeItem(DEMO_GEARS_KEY);
-    }
-  }
-
-  let added = false;
-  for (const seedItem of SEED_DEMO_GEARS) {
-    if (!localList.some((g) => String(g.id) === String(seedItem.id))) {
-      localList.push(normalizeGear(seedItem));
-      added = true;
-    }
-  }
-
-  if (added) {
-    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(localList));
-  }
-
-  return localList;
-}
-
-async function persistSyncedGears(list) {
-  const clean = list.map(normalizeGear);
-  if (HAS_CLOUD_SYNC) {
-    await cloudPut('gears', clean);
-  } else {
-    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(clean));
-  }
+  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(SEED_DEMO_GEARS));
+  return SEED_DEMO_GEARS.map(mapDbRowToGear);
 }
 
 async function fetchSyncedUsers() {
-  let users = [];
-  if (HAS_CLOUD_SYNC) {
-    const data = await cloudGet('users');
-    if (data) {
-      users = (Array.isArray(data) ? data : Object.values(data)).filter(Boolean);
+  try {
+    const rows = await supabaseRest('users', {
+      method: 'GET',
+      query: 'select=*&order=id.asc'
+    });
+    const list = Array.isArray(rows) ? rows : [];
+    if (list.length > 0) {
+      localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(list));
+      return list;
     }
-  } else {
+  } catch {
     const saved = localStorage.getItem(DEMO_USERS_KEY);
     if (saved) {
       try {
-        users = JSON.parse(saved);
-        if (!Array.isArray(users)) users = [];
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
       } catch {
-        users = [];
+        localStorage.removeItem(DEMO_USERS_KEY);
       }
     }
   }
 
-  let updated = false;
-  for (const seedUser of SEED_DEMO_USERS) {
-    if (!users.some((u) => u.email === seedUser.email)) {
-      users.push(seedUser);
-      updated = true;
-    }
-  }
-
-  if (updated) {
-    await persistSyncedUsers(users);
-  }
-  return users;
-}
-
-async function persistSyncedUsers(users) {
-  if (HAS_CLOUD_SYNC) {
-    await cloudPut('users', users);
-  } else {
-    localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(users));
-  }
-}
-
-async function apiFetch(url, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (state.token) headers.Authorization = `Bearer ${state.token}`;
-
-  const res = await fetch(url, { ...options, headers });
-  if (res.status === 204) return null;
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
-  }
-  return data;
+  localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(SEED_DEMO_USERS));
+  return SEED_DEMO_USERS;
 }
 
 export function getFilteredGears() {
@@ -632,13 +554,7 @@ export function computeSelectedEstimate() {
 }
 
 export async function loadGears() {
-  if (IS_STATIC_DEMO) {
-    state.gears = await fetchSyncedGears();
-  } else {
-    const rows = await apiFetch('/api/gears');
-    state.gears = rows.map(normalizeGear);
-  }
-
+  state.gears = await fetchSyncedGears();
   if (state.gears.length > 0 && !getSelectedGear()) {
     state.selectedId = state.gears[0].id;
   }
@@ -647,51 +563,49 @@ export async function loadGears() {
 
 export async function createGear(rawInput) {
   if (!state.currentUser) {
-    throw new Error('Authentication required. Please log in as Admin or Owner.');
+    throw new Error('Authentication required. Please log in as Equipment Owner.');
   }
-  if (state.currentUser.role === 'renter') {
-    throw new Error('Student Renter accounts cannot post equipment.');
+  if (state.currentUser.role !== 'owner') {
+    throw new Error('Only Equipment Owner accounts can post equipment.');
   }
 
   const clean = validateGearInput(rawInput);
   const imageUrl = String(rawInput.imageUrl || '').trim() || './assets/camera-sample.jpg';
 
-  if (IS_STATIC_DEMO) {
-    const latest = await fetchSyncedGears();
-    const created = normalizeGear({
-      id: Date.now(),
-      ...clean,
-      imageUrl,
-      ownerId: state.currentUser.id,
-      ownerName: state.currentUser.name,
-      status: 'Available'
-    });
-    latest.unshift(created);
-    await persistSyncedGears(latest);
-    state.gears = latest;
-    state.selectedId = created.id;
-    state.isCreating = false;
+  const dbPayload = {
+    title: clean.title,
+    category: clean.category,
+    daily_rate: Number(clean.dailyRate),
+    deposit: Number(clean.deposit || 0),
+    condition: clean.condition,
+    available_from: clean.availableFrom,
+    description: clean.description || '',
+    image_url: imageUrl,
+    owner_id: Number(state.currentUser.id),
+    owner_name: state.currentUser.name,
+    status: 'Available'
+  };
 
-    await pushNotification({
-      recipientId: 'all_renters',
-      recipientRole: 'renter',
-      title: 'New Equipment Posted',
-      message: `${state.currentUser.name} posted "${created.title}" for ₱${created.dailyRate}/day.`,
-      gearId: created.id
-    });
-
-    return created;
-  }
-
-  const created = await apiFetch('/api/gears', {
+  const inserted = await supabaseRest('gears', {
     method: 'POST',
-    body: JSON.stringify({ ...clean, imageUrl })
+    body: dbPayload
   });
-  const normalized = normalizeGear(created);
-  state.gears.unshift(normalized);
-  state.selectedId = normalized.id;
+
+  const created = mapDbRowToGear(Array.isArray(inserted) ? inserted[0] : inserted);
+  state.gears.unshift(created);
+  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(state.gears));
+  state.selectedId = created.id;
   state.isCreating = false;
-  return normalized;
+
+  await pushNotification({
+    recipientId: 'all_renters',
+    recipientRole: 'renter',
+    title: 'New Equipment Posted',
+    message: `${state.currentUser.name} posted "${created.title}" for ₱${created.dailyRate}/day.`,
+    gearId: created.id
+  });
+
+  return created;
 }
 
 export async function updateGear(id, rawInput) {
@@ -700,52 +614,53 @@ export async function updateGear(id, rawInput) {
   }
 
   const clean = validateGearInput(rawInput);
+  const existing = state.gears.find((g) => String(g.id) === String(id));
+  if (!existing) throw new Error('Gear listing not found.');
 
-  if (IS_STATIC_DEMO) {
-    const latest = await fetchSyncedGears();
-    const idx = latest.findIndex((g) => String(g.id) === String(id));
-    if (idx === -1) throw new Error('Gear listing not found.');
-
-    if (!canManageGear(state.currentUser, latest[idx])) {
-      throw new Error('Forbidden (403): only Admin or the equipment owner can edit this listing.');
-    }
-
-    const imageUrl =
-      String(rawInput.imageUrl || '').trim() ||
-      latest[idx].imageUrl ||
-      './assets/camera-sample.jpg';
-
-    latest[idx] = { ...latest[idx], ...clean, imageUrl };
-    await persistSyncedGears(latest);
-    state.gears = latest;
-    state.editingId = null;
-
-    const targetRenterId = latest[idx].renterId || 'all_renters';
-    await pushNotification({
-      recipientId: targetRenterId,
-      recipientRole: 'renter',
-      title: 'Equipment Updated by Owner',
-      message: `${state.currentUser.name} updated "${latest[idx].title}".`,
-      gearId: latest[idx].id
-    });
-
-    return state.gears[idx];
+  if (!canManageGear(state.currentUser, existing)) {
+    throw new Error('Forbidden (403): only the equipment owner can edit this listing.');
   }
 
-  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-  if (idx === -1) throw new Error('Gear listing not found.');
   const imageUrl =
     String(rawInput.imageUrl || '').trim() ||
-    state.gears[idx].imageUrl ||
+    existing.imageUrl ||
     './assets/camera-sample.jpg';
 
-  const updated = await apiFetch(`/api/gears/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ ...clean, imageUrl })
+  const dbPayload = {
+    title: clean.title,
+    category: clean.category,
+    daily_rate: Number(clean.dailyRate),
+    deposit: Number(clean.deposit || 0),
+    condition: clean.condition,
+    available_from: clean.availableFrom,
+    description: clean.description || '',
+    image_url: imageUrl
+  };
+
+  const updatedRows = await supabaseRest('gears', {
+    method: 'PATCH',
+    query: `id=eq.${encodeURIComponent(id)}`,
+    body: dbPayload
   });
-  state.gears[idx] = normalizeGear(updated);
+
+  const updated = mapDbRowToGear(Array.isArray(updatedRows) && updatedRows[0] ? updatedRows[0] : { ...existing, ...dbPayload });
+  const idx = state.gears.findIndex((g) => String(g.id) === String(id));
+  if (idx !== -1) {
+    state.gears[idx] = updated;
+    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(state.gears));
+  }
   state.editingId = null;
-  return state.gears[idx];
+
+  const targetRenterId = updated.renterId || 'all_renters';
+  await pushNotification({
+    recipientId: targetRenterId,
+    recipientRole: 'renter',
+    title: 'Equipment Updated by Owner',
+    message: `${state.currentUser.name} updated "${updated.title}".`,
+    gearId: updated.id
+  });
+
+  return updated;
 }
 
 export async function deleteGear(id) {
@@ -753,22 +668,20 @@ export async function deleteGear(id) {
     throw new Error('Authentication required. Please log in first.');
   }
 
-  if (IS_STATIC_DEMO) {
-    const latest = await fetchSyncedGears();
-    const target = latest.find((g) => String(g.id) === String(id));
-    if (!target) throw new Error('Gear listing not found.');
+  const target = state.gears.find((g) => String(g.id) === String(id));
+  if (!target) throw new Error('Gear listing not found.');
 
-    if (!canManageGear(state.currentUser, target)) {
-      throw new Error('Forbidden (403): only Admin or the equipment owner can delete this listing.');
-    }
-
-    const remaining = latest.filter((g) => String(g.id) !== String(id));
-    await persistSyncedGears(remaining);
-    state.gears = remaining;
-  } else {
-    await apiFetch(`/api/gears/${id}`, { method: 'DELETE' });
-    state.gears = state.gears.filter((g) => String(g.id) !== String(id));
+  if (!canManageGear(state.currentUser, target)) {
+    throw new Error('Forbidden (403): only the equipment owner can delete this listing.');
   }
+
+  await supabaseRest('gears', {
+    method: 'DELETE',
+    query: `id=eq.${encodeURIComponent(id)}`
+  });
+
+  state.gears = state.gears.filter((g) => String(g.id) !== String(id));
+  localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(state.gears));
 
   if (String(state.selectedId) === String(id)) {
     state.selectedId = state.gears[0]?.id ?? null;
@@ -786,106 +699,132 @@ export async function rentGear(id) {
     throw new Error('Rental days must be between 1 and 30.');
   }
 
-  if (IS_STATIC_DEMO) {
-    const latest = await fetchSyncedGears();
-    const idx = latest.findIndex((g) => String(g.id) === String(id));
-    if (idx === -1) throw new Error('Equipment listing not found.');
-    const gear = latest[idx];
+  const freshRows = await supabaseRest('gears', {
+    method: 'GET',
+    query: `id=eq.${encodeURIComponent(id)}&select=*`
+  });
+  const freshRow = Array.isArray(freshRows) ? freshRows[0] : null;
+  if (!freshRow) throw new Error('Equipment listing not found.');
+  const gear = mapDbRowToGear(freshRow);
 
-    if (String(gear.ownerId) === String(state.currentUser.id)) {
-      throw new Error('You cannot rent your own equipment.');
-    }
-    if (gear.status === 'Rented Out') {
-      throw new Error('This equipment was just rented out by another student.');
-    }
-
-    const estimate = computeSelectedEstimate();
-    const rentalTotal =
-      estimate?.totalDue ??
-      estimate?.totalPayable ??
-      estimate?.grandTotal ??
-      Number(gear.dailyRate) * days + Number(gear.deposit || 0);
-    const returnDate = computeReturnDate(gear.availableFrom, days);
-
-    latest[idx] = {
-      ...gear,
-      status: 'Rented Out',
-      renterId: state.currentUser.id,
-      renterName: state.currentUser.name,
-      rentalDays: days,
-      returnDate,
-      rentalTotal
-    };
-    await persistSyncedGears(latest);
-    state.gears = latest;
-
-    await pushNotification({
-      recipientId: gear.ownerId,
-      recipientRole: 'owner',
-      title: 'New Rental Request',
-      message: `${state.currentUser.name} requested to rent "${gear.title}" for ${days} day(s) (Return: ${returnDate}).`,
-      gearId: gear.id
-    });
-
-    return state.gears[idx];
+  if (String(gear.ownerId) === String(state.currentUser.id)) {
+    throw new Error('You cannot rent your own equipment.');
+  }
+  if (gear.status === 'Rented Out') {
+    throw new Error('This equipment was just rented out by another student.');
   }
 
-  const updated = await apiFetch(`/api/gears/${id}/rent`, {
-    method: 'POST',
-    body: JSON.stringify({ rentalDays: days })
+  const estimate = computeSelectedEstimate();
+  const rentalTotal =
+    estimate?.totalDue ??
+    estimate?.totalPayable ??
+    estimate?.grandTotal ??
+    Number(gear.dailyRate) * days + Number(gear.deposit || 0);
+  const returnDate = computeReturnDate(gear.availableFrom, days);
+
+  const updatedRows = await supabaseRest('gears', {
+    method: 'PATCH',
+    query: `id=eq.${encodeURIComponent(id)}`,
+    body: {
+      status: 'Rented Out',
+      renter_id: Number(state.currentUser.id),
+      renter_name: state.currentUser.name,
+      rental_days: days,
+      return_date: returnDate,
+      rental_total: Number(rentalTotal)
+    }
   });
+
+  await supabaseRest('rental_transactions', {
+    method: 'POST',
+    body: {
+      gear_id: Number(gear.id),
+      renter_id: Number(state.currentUser.id),
+      owner_id: Number(gear.ownerId),
+      rental_days: days,
+      late_days: 0,
+      daily_rate: Number(gear.dailyRate),
+      deposit: Number(gear.deposit || 0),
+      late_fee: 0,
+      total_amount: Number(rentalTotal),
+      start_date: gear.availableFrom || new Date().toISOString().slice(0, 10),
+      return_date: returnDate,
+      status: 'Active'
+    }
+  }).catch(() => {});
+
+  const updated = mapDbRowToGear(Array.isArray(updatedRows) && updatedRows[0] ? updatedRows[0] : gear);
   const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-  if (idx !== -1) state.gears[idx] = normalizeGear(updated);
-  return state.gears[idx];
+  if (idx !== -1) {
+    state.gears[idx] = updated;
+    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(state.gears));
+  }
+
+  await pushNotification({
+    recipientId: gear.ownerId,
+    recipientRole: 'owner',
+    title: 'New Rental Request',
+    message: `${state.currentUser.name} requested to rent "${gear.title}" for ${days} day(s) (Return: ${returnDate}).`,
+    gearId: gear.id
+  });
+
+  return updated;
 }
 
 export async function returnGear(id) {
   if (!state.currentUser) throw new Error('Please log in first.');
 
-  if (IS_STATIC_DEMO) {
-    const latest = await fetchSyncedGears();
-    const idx = latest.findIndex((g) => String(g.id) === String(id));
-    if (idx === -1) throw new Error('Equipment listing not found.');
+  const gear = state.gears.find((g) => String(g.id) === String(id));
+  if (!gear) throw new Error('Equipment listing not found.');
 
-    if (!canManageGear(state.currentUser, latest[idx])) {
-      throw new Error('Forbidden (403): only Admin or the equipment owner can mark this item as returned.');
-    }
-
-    const previousRenterId = latest[idx].renterId;
-    const gearTitle = latest[idx].title;
-    const gearId = latest[idx].id;
-
-    latest[idx] = {
-      ...latest[idx],
-      status: 'Available',
-      renterId: null,
-      renterName: null,
-      rentalDays: null,
-      returnDate: null,
-      rentalTotal: null
-    };
-    await persistSyncedGears(latest);
-    state.gears = latest;
-
-    if (previousRenterId) {
-      await pushNotification({
-        recipientId: previousRenterId,
-        recipientRole: 'renter',
-        title: 'Equipment Return Confirmed',
-        message: `${state.currentUser.name} confirmed the return of "${gearTitle}". Deposit clearance complete.`,
-        gearId
-      });
-    }
-
-    return state.gears[idx];
+  if (!canManageGear(state.currentUser, gear)) {
+    throw new Error('Forbidden (403): only the equipment owner can mark this item as returned.');
   }
 
-  const updated = await apiFetch(`/api/gears/${id}/return`, {
-    method: 'POST'
+  const previousRenterId = gear.renterId;
+  const gearTitle = gear.title;
+  const gearId = gear.id;
+
+  const updatedRows = await supabaseRest('gears', {
+    method: 'PATCH',
+    query: `id=eq.${encodeURIComponent(id)}`,
+    body: {
+      status: 'Available',
+      renter_id: null,
+      renter_name: null,
+      rental_days: null,
+      return_date: null,
+      rental_total: null
+    }
   });
+
+  await supabaseRest('rental_transactions', {
+    method: 'PATCH',
+    query: `gear_id=eq.${encodeURIComponent(id)}&status=eq.Active`,
+    body: {
+      status: 'Returned',
+      actual_returned_at: new Date().toISOString()
+    }
+  }).catch(() => {});
+
+  const updated = mapDbRowToGear(Array.isArray(updatedRows) && updatedRows[0] ? updatedRows[0] : gear);
   const idx = state.gears.findIndex((g) => String(g.id) === String(id));
-  if (idx !== -1) state.gears[idx] = normalizeGear(updated);
-  return state.gears[idx];
+  if (idx !== -1) {
+    state.gears[idx] = updated;
+    localStorage.setItem(DEMO_GEARS_KEY, JSON.stringify(state.gears));
+  }
+
+  if (previousRenterId) {
+    await pushNotification({
+      recipientId: previousRenterId,
+      recipientRole: 'renter',
+      title: 'Equipment Return Confirmed',
+      message: `${state.currentUser.name} confirmed the return of "${gearTitle}". Deposit clearance complete.`,
+      gearId
+    });
+  }
+
+  return updated;
 }
 
 export function restoreSession() {
@@ -901,78 +840,74 @@ export function restoreSession() {
 }
 
 export async function authenticate({ mode, role = 'renter', name, email, password }) {
-  if (IS_STATIC_DEMO) {
-    const cleanEmail = String(email ?? '').trim().toLowerCase();
-    const cleanPassword = String(password ?? '');
-    if (!cleanEmail.includes('@')) {
-      throw new Error('Valid email is required.');
-    }
-    if (cleanPassword.length < 6) {
-      throw new Error('Password must be at least 6 characters.');
+  const cleanEmail = String(email ?? '').trim().toLowerCase();
+  const cleanPassword = String(password ?? '');
+
+  if (!cleanEmail.includes('@')) {
+    throw new Error('Valid email is required.');
+  }
+  if (cleanPassword.length < 6) {
+    throw new Error('Password must be at least 6 characters.');
+  }
+
+  if (mode === 'register') {
+    const cleanName = String(name ?? '').trim();
+    if (cleanName.length < 2) {
+      throw new Error('Full name must be at least 2 characters.');
     }
 
-    const users = await fetchSyncedUsers();
+    const existing = await supabaseRest('users', {
+      method: 'GET',
+      query: `email=eq.${encodeURIComponent(cleanEmail)}&select=id`
+    });
 
-    if (mode === 'register') {
-      const cleanName = String(name ?? '').trim();
-      if (cleanName.length < 2) {
-        throw new Error('Full name must be at least 2 characters.');
-      }
-      if (users.some((u) => u.email === cleanEmail)) {
-        throw new Error('Email is already registered.');
-      }
-      const cleanRole = role === 'admin' ? 'admin' : role === 'owner' ? 'owner' : 'renter';
-      const newUser = {
-        id: Date.now(),
+    if (Array.isArray(existing) && existing.length > 0) {
+      throw new Error('Email is already registered.');
+    }
+
+    const cleanRole = role === 'owner' ? 'owner' : 'renter';
+    const inserted = await supabaseRest('users', {
+      method: 'POST',
+      body: {
         name: cleanName,
         email: cleanEmail,
         password: cleanPassword,
         role: cleanRole
-      };
-      users.push(newUser);
-      await persistSyncedUsers(users);
+      }
+    });
 
-      const publicUser = {
-        id: newUser.id,
-        name: newUser.name,
-        email: newUser.email,
-        role: newUser.role
-      };
-      const data = { token: 'demo-static-token', user: publicUser };
-      state.token = data.token;
-      state.currentUser = publicUser;
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
-      return data;
-    }
-
-    const found = users.find(
-      (u) => u.email === cleanEmail && u.password === cleanPassword
-    );
-    if (!found) {
-      throw new Error('Invalid email or password. Please register first if you have no account.');
-    }
-
+    const createdUser = Array.isArray(inserted) ? inserted[0] : inserted;
     const publicUser = {
-      id: found.id,
-      name: found.name,
-      email: found.email,
-      role: found.role || 'renter'
+      id: createdUser.id,
+      name: createdUser.name,
+      email: createdUser.email,
+      role: createdUser.role
     };
-    const data = { token: 'demo-static-token', user: publicUser };
+    const data = { token: 'supabase-session-token', user: publicUser };
     state.token = data.token;
     state.currentUser = publicUser;
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
     return data;
   }
 
-  const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-  const payload = mode === 'register' ? { name, email, password, role } : { email, password };
-  const data = await apiFetch(endpoint, {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  });
+  const users = await fetchSyncedUsers();
+  const found = users.find(
+    (u) => String(u.email).toLowerCase() === cleanEmail && u.password === cleanPassword
+  );
+
+  if (!found) {
+    throw new Error('Invalid email or password. Please register first if you have no account.');
+  }
+
+  const publicUser = {
+    id: found.id,
+    name: found.name,
+    email: found.email,
+    role: found.role === 'owner' ? 'owner' : 'renter'
+  };
+  const data = { token: 'supabase-session-token', user: publicUser };
   state.token = data.token;
-  state.currentUser = data.user;
+  state.currentUser = publicUser;
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
   return data;
 }
