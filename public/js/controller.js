@@ -2,6 +2,7 @@ import * as model from './model.js';
 import gearListView from './views/GearListView.js';
 import gearDetailView from './views/GearDetailView.js';
 import { showLogoutConfirm } from './logout.js';
+import { initNotifications, syncNotificationsUI } from './notification.js';
 
 let ownerViewMode = 'create';
 
@@ -26,19 +27,18 @@ function renderDetailOnly() {
   }
 
   const selectedGear = model.getSelectedGear();
-  const isOwnerOrAdmin =
-    model.state.currentUser &&
-    (model.state.currentUser.role === 'owner' || model.state.currentUser.role === 'admin');
+  const isOwner = model.state.currentUser && model.state.currentUser.role === 'owner';
 
   gearDetailView.render({
     gear: selectedGear,
     estimate,
     calcInput: model.state.calcInput,
     currentUser: model.state.currentUser,
-    ownerViewMode
+    ownerViewMode,
+    transactions: model.state.transactions
   });
 
-  if (calcError && !isOwnerOrAdmin) {
+  if (calcError && !isOwner) {
     gearDetailView.renderError(calcError);
   }
 }
@@ -50,8 +50,7 @@ function renderAuthOnly() {
 
   if (model.state.currentUser) {
     const firstName = model.state.currentUser.name.split(' ')[0];
-    const roleMap = { admin: 'Admin', owner: 'Owner', renter: 'Renter' };
-    const roleTag = roleMap[model.state.currentUser.role] || 'User';
+    const roleTag = model.state.currentUser.role === 'owner' ? 'Owner' : 'Renter';
     navAuthLink.innerHTML = `<span>Logout (${firstName} &bull; ${roleTag})</span>`;
     navAuthLink.href = '#';
     navAuthLink.onclick = (e) => {
@@ -78,6 +77,8 @@ function renderAuthOnly() {
       navRegisterLink.style.display = '';
     }
   }
+
+  syncNotificationsUI({ showToasts: true });
 }
 
 function renderAll() {
@@ -123,7 +124,32 @@ async function controlRentGear(id) {
     await model.rentGear(id);
     renderListOnly();
     renderDetailOnly();
-    gearDetailView.renderSuccess('Rental request confirmed! Status updated to Rented Out.');
+    gearDetailView.renderSuccess('Rental request sent! Waiting for Owner approval.');
+    await syncNotificationsUI({ showToasts: false });
+  } catch (err) {
+    gearDetailView.renderError(err.message);
+  }
+}
+
+async function controlApproveRequest(id) {
+  try {
+    await model.approveRentRequest(id);
+    renderListOnly();
+    renderDetailOnly();
+    gearDetailView.renderSuccess('Rental request accepted! Renter can now view their Official Receipt.');
+    await syncNotificationsUI({ showToasts: false });
+  } catch (err) {
+    gearDetailView.renderError(err.message);
+  }
+}
+
+async function controlDeclineRequest(id) {
+  try {
+    await model.declineRentRequest(id);
+    renderListOnly();
+    renderDetailOnly();
+    gearDetailView.renderSuccess('Rental request declined and renter has been notified.');
+    await syncNotificationsUI({ showToasts: false });
   } catch (err) {
     gearDetailView.renderError(err.message);
   }
@@ -134,7 +160,8 @@ async function controlReturnGear(id) {
     await model.returnGear(id);
     renderListOnly();
     renderDetailOnly();
-    gearDetailView.renderSuccess('Equipment marked as returned and is now Available.');
+    gearDetailView.renderSuccess('Return confirmed! Receipt updated and renter notified.');
+    await syncNotificationsUI({ showToasts: false });
   } catch (err) {
     gearDetailView.renderError(err.message);
   }
@@ -167,14 +194,15 @@ async function controlSaveGear(formData) {
       ownerViewMode = 'manage';
       renderListOnly();
       renderDetailOnly();
-      gearDetailView.renderSuccess('Equipment & picture updated successfully!');
+      gearDetailView.renderSuccess('Equipment & picture updated! Notification sent.');
     } else {
       await model.createGear(formData);
       ownerViewMode = 'create';
       renderListOnly();
       renderDetailOnly();
-      gearDetailView.renderSuccess('New equipment posted for rent!');
+      gearDetailView.renderSuccess('New equipment posted! Students have been notified.');
     }
+    await syncNotificationsUI({ showToasts: false });
   } catch (err) {
     gearDetailView.renderError(err.message);
   }
@@ -202,6 +230,7 @@ function controlLogout() {
 
 async function init() {
   model.restoreSession();
+  initNotifications({ onSelectGear: controlSelectGear, onDataChanged: renderAll });
   renderAuthOnly();
   gearListView.renderSpinner('Loading equipment listings...');
   try {
@@ -221,7 +250,9 @@ async function init() {
     controlStartEdit,
     controlDeleteGear,
     controlRentGear,
-    controlReturnGear
+    controlReturnGear,
+    controlApproveRequest,
+    controlDeclineRequest
   );
 }
 
