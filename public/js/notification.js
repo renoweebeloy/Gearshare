@@ -4,7 +4,6 @@ const SEEN_TOASTS_KEY = 'gearshare_seen_notifs_v1';
 let selectGearCallback = null;
 let dataChangedCallback = null;
 let pollTimer = null;
-let activeModalFilter = 'All';
 
 function getSeenToastIds() {
   try {
@@ -42,7 +41,8 @@ function ensureHeaderButtons() {
     document.querySelector('.main-nav, header nav, nav');
   if (!nav) return null;
 
-  // 1. NEW BUTTON: View All Rental Requests & Renters
+  const isOnRequestsPage = window.location.pathname.endsWith('requests.html');
+
   let reqWrap = document.querySelector('#requests-nav-wrap');
   if (!reqWrap) {
     reqWrap = document.createElement('div');
@@ -50,11 +50,11 @@ function ensureHeaderButtons() {
     reqWrap.className = 'requests-nav-wrap';
     reqWrap.style.display = 'none';
     reqWrap.innerHTML = `
-      <button
-        type="button"
+      <a
+        href="./requests.html"
         id="nav-requests-btn"
-        class="nav-requests-btn"
-        title="View all rental requests and renters"
+        class="nav-link nav-requests-btn ${isOnRequestsPage ? 'active-nav-pill' : ''}"
+        title="Open Rental Requests and History page"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
@@ -64,7 +64,7 @@ function ensureHeaderButtons() {
         </svg>
         <span id="nav-requests-label">Rental Requests</span>
         <span id="nav-requests-badge" class="nav-requests-badge" style="display: none;">0</span>
-      </button>
+      </a>
     `;
 
     if (authLink && authLink.parentNode === nav) {
@@ -73,13 +73,12 @@ function ensureHeaderButtons() {
       nav.appendChild(reqWrap);
     }
 
-    reqWrap.querySelector('#nav-requests-btn').addEventListener('click', async () => {
-      await model.loadRentalTransactions();
-      openAllRequestsModal();
+    reqWrap.querySelector('#nav-requests-btn').addEventListener('click', (e) => {
+      e.preventDefault();
+      window.location.href = './requests.html';
     });
   }
 
-  // 2. CIRCULAR NOTIFICATION BELL BUTTON
   let bellWrap = document.querySelector('#notif-nav-wrap');
   if (!bellWrap) {
     bellWrap = document.createElement('div');
@@ -150,238 +149,6 @@ function ensureHeaderButtons() {
   }
 
   return { reqWrap, bellWrap };
-}
-
-function openReceiptFromModal(txn) {
-  document.querySelector('#gs-receipt-modal')?.remove();
-
-  const rentalSubtotal = Number(txn.dailyRate) * Number(txn.rentalDays);
-  const statusBadgeText =
-    txn.status === 'Pending'
-      ? 'PENDING OWNER APPROVAL'
-      : txn.status === 'Active'
-        ? 'APPROVED • OFFICIAL RECEIPT'
-        : txn.status === 'Returned'
-          ? 'RETURNED • DEPOSIT CLEARED'
-          : 'REQUEST DECLINED';
-
-  const modal = document.createElement('div');
-  modal.id = 'gs-receipt-modal';
-  modal.className = 'gs-receipt-backdrop';
-  modal.style.zIndex = '10050';
-  modal.innerHTML = `
-    <div class="gs-receipt-sheet" role="dialog" aria-modal="true">
-      <div class="gs-receipt-header">
-        <div>
-          <span class="gs-receipt-brand">GearShare Campus Rental</span>
-          <h3>Official Rental Receipt</h3>
-        </div>
-        <button type="button" class="gs-receipt-close" aria-label="Close receipt">&times;</button>
-      </div>
-      <div class="gs-receipt-status-bar status-${txn.status.toLowerCase()}">
-        ${statusBadgeText}
-      </div>
-      <div class="gs-receipt-meta">
-        <div><span>Receipt No.:</span> <strong>${txn.receiptCode}</strong></div>
-        <div><span>Date Issued:</span> <strong>${new Date(txn.createdAt).toLocaleDateString()}</strong></div>
-        <div><span>Equipment:</span> <strong>${txn.gearTitle}</strong></div>
-        <div><span>Owner:</span> <strong>${txn.ownerName}</strong></div>
-        <div><span>Renter:</span> <strong>${txn.renterName}</strong></div>
-        <div><span>Rental Period:</span> <strong>${txn.rentalDays} day(s) (Due: ${txn.returnDate || 'TBD'})</strong></div>
-      </div>
-      <div class="gs-receipt-breakdown">
-        <div class="receipt-line">
-          <span>Daily Rate (₱${Number(txn.dailyRate).toFixed(2)} &times; ${txn.rentalDays} day/s)</span>
-          <span>₱${rentalSubtotal.toFixed(2)}</span>
-        </div>
-        <div class="receipt-line">
-          <span>Refundable Security Deposit</span>
-          <span>₱${Number(txn.deposit).toFixed(2)}</span>
-        </div>
-        <div class="receipt-line receipt-grand-total">
-          <span>Total Amount</span>
-          <span>₱${Number(txn.totalAmount).toFixed(2)}</span>
-        </div>
-      </div>
-      <div class="gs-receipt-actions">
-        <button type="button" class="btn-primary" id="btn-print-receipt-modal">Print / Save PDF</button>
-        <button type="button" class="btn-secondary" id="btn-close-receipt-modal">Close</button>
-      </div>
-    </div>
-  `;
-
-  const close = () => modal.remove();
-  modal.querySelector('.gs-receipt-close').addEventListener('click', close);
-  modal.querySelector('#btn-close-receipt-modal').addEventListener('click', close);
-  modal.querySelector('#btn-print-receipt-modal').addEventListener('click', () => window.print());
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) close();
-  });
-
-  document.body.appendChild(modal);
-}
-
-export function openAllRequestsModal() {
-  const user = model.state.currentUser;
-  if (!user) return;
-
-  document.querySelector('#gs-all-requests-modal')?.remove();
-
-  const isOwner = user.role === 'owner';
-  const allTxns = (model.state.transactions || []).filter((t) =>
-    isOwner ? String(t.ownerId) === String(user.id) : String(t.renterId) === String(user.id)
-  );
-
-  const filteredTxns =
-    activeModalFilter === 'All'
-      ? allTxns
-      : allTxns.filter((t) => t.status === activeModalFilter);
-
-  const modal = document.createElement('div');
-  modal.id = 'gs-all-requests-modal';
-  modal.className = 'gs-requests-backdrop';
-  modal.innerHTML = `
-    <div class="gs-requests-dialog" role="dialog" aria-modal="true" aria-labelledby="all-req-title">
-      <div class="gs-requests-header">
-        <div>
-          <span class="gs-receipt-brand">${isOwner ? 'Owner Management' : 'Student Renter Log'}</span>
-          <h3 id="all-req-title">${isOwner ? 'All Rental Requests & Renters' : 'My Rental Requests & Receipts'}</h3>
-        </div>
-        <button type="button" class="gs-receipt-close" id="btn-close-all-req">&times;</button>
-      </div>
-
-      <div class="gs-req-tabs">
-        ${['All', 'Pending', 'Active', 'Returned', 'Declined']
-          .map((tab) => {
-            const label = tab === 'Active' ? 'Rented Out' : tab;
-            const count = tab === 'All' ? allTxns.length : allTxns.filter((t) => t.status === tab).length;
-            return `
-              <button
-                type="button"
-                class="gs-req-tab ${activeModalFilter === tab ? 'active' : ''}"
-                data-filter-tab="${tab}"
-              >
-                ${label} (${count})
-              </button>
-            `;
-          })
-          .join('')}
-      </div>
-
-      <div id="gs-req-modal-feedback" class="gs-req-feedback hidden"></div>
-
-      <div class="gs-req-modal-list">
-        ${
-          filteredTxns.length === 0
-            ? `<p class="notif-empty">No rental records found under "${activeModalFilter === 'Active' ? 'Rented Out' : activeModalFilter}".</p>`
-            : filteredTxns
-                .map((t) => {
-                  const statusText =
-                    t.status === 'Pending'
-                      ? 'Pending Approval'
-                      : t.status === 'Active'
-                        ? 'Rented Out (Approved)'
-                        : t.status === 'Returned'
-                          ? 'Returned • Cleared'
-                          : 'Declined';
-                  const statusClass =
-                    t.status === 'Pending'
-                      ? 'status-pending'
-                      : t.status === 'Active'
-                        ? 'status-rented'
-                        : t.status === 'Returned'
-                          ? 'status-available'
-                          : 'status-declined';
-
-                  return `
-                    <div class="gs-req-modal-card">
-                      <div class="req-card-top">
-                        <div>
-                          <span class="status-pill ${statusClass}">${statusText}</span>
-                          <h4 class="req-gear-title">${t.gearTitle}</h4>
-                        </div>
-                        <span class="req-receipt-tag">${t.receiptCode}</span>
-                      </div>
-                      <div class="req-meta-grid">
-                        <div><strong>${isOwner ? 'Renter' : 'Owner'}:</strong> ${isOwner ? t.renterName : t.ownerName}</div>
-                        <div><strong>Duration:</strong> ${t.rentalDays} day(s)</div>
-                        <div><strong>Return Due:</strong> ${t.returnDate || 'TBD'}</div>
-                        <div><strong>Total:</strong> ₱${Number(t.totalAmount).toFixed(2)}</div>
-                      </div>
-                      <div class="req-card-actions">
-                        ${
-                          isOwner && t.status === 'Pending'
-                            ? `
-                              <button type="button" class="btn-accept" data-modal-action="approve" data-gear-id="${t.gearId}">Accept Request</button>
-                              <button type="button" class="btn-decline" data-modal-action="decline" data-gear-id="${t.gearId}">Decline</button>
-                            `
-                            : ''
-                        }
-                        ${
-                          isOwner && t.status === 'Active'
-                            ? `<button type="button" class="btn-confirm-return" data-modal-action="return" data-gear-id="${t.gearId}">Confirm Return</button>`
-                            : ''
-                        }
-                        <button type="button" class="btn-receipt-outline" data-modal-receipt="${t.id}">
-                          ${t.status === 'Active' || t.status === 'Returned' ? 'View Official Receipt' : 'View Request Slip'}
-                        </button>
-                      </div>
-                    </div>
-                  `;
-                })
-                .join('')
-        }
-      </div>
-    </div>
-  `;
-
-  const closeModal = () => modal.remove();
-  modal.querySelector('#btn-close-all-req').addEventListener('click', closeModal);
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeModal();
-  });
-
-  modal.querySelectorAll('[data-filter-tab]').forEach((tabBtn) => {
-    tabBtn.addEventListener('click', () => {
-      activeModalFilter = tabBtn.dataset.filterTab;
-      openAllRequestsModal();
-    });
-  });
-
-  modal.querySelectorAll('[data-modal-receipt]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const txn = allTxns.find((item) => String(item.id) === String(btn.dataset.modalReceipt));
-      if (txn) openReceiptFromModal(txn);
-    });
-  });
-
-  modal.querySelectorAll('[data-modal-action]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const action = btn.dataset.modalAction;
-      const gearId = btn.dataset.gearId;
-      btn.disabled = true;
-      try {
-        if (action === 'approve') await model.approveRentRequest(gearId);
-        if (action === 'decline') await model.declineRentRequest(gearId);
-        if (action === 'return') await model.returnGear(gearId);
-
-        await syncNotificationsUI({ showToasts: false });
-        if (typeof dataChangedCallback === 'function') {
-          dataChangedCallback();
-        }
-        openAllRequestsModal();
-      } catch (err) {
-        btn.disabled = false;
-        const fb = modal.querySelector('#gs-req-modal-feedback');
-        if (fb) {
-          fb.textContent = err.message;
-          fb.classList.remove('hidden');
-        }
-      }
-    });
-  });
-
-  document.body.appendChild(modal);
 }
 
 function showPopupToast(notif) {
@@ -542,6 +309,7 @@ export async function syncNotificationsUI({ showToasts = true } = {}) {
   }
 }
 
+
 export function initNotifications({ onSelectGear, onDataChanged } = {}) {
   selectGearCallback = onSelectGear || null;
   dataChangedCallback = onDataChanged || null;
@@ -553,6 +321,9 @@ export function initNotifications({ onSelectGear, onDataChanged } = {}) {
     if (model.state.currentUser) {
       await model.loadRentalTransactions();
       await syncNotificationsUI({ showToasts: true });
+      if (typeof dataChangedCallback === 'function') {
+        dataChangedCallback();
+      }
     }
   }, 5000);
 }
