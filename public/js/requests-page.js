@@ -74,7 +74,7 @@ async function loadAllData() {
       deposit: Number(row.deposit ?? 0),
       condition: row.condition || 'Good',
       availableFrom: row.available_from ?? row.availableFrom ?? '',
-      imageUrl: row.image_url || row.imageUrl || './assets/camera-sample.jpg',
+      imageUrl: row.image_url || row.imageUrl || './assets/camera-sample.jpeg',
       ownerId: row.owner_id ?? row.ownerId ?? 1,
       ownerName: row.owner_name ?? row.ownerName ?? 'Alice Santos',
       status: row.status || 'Available',
@@ -498,7 +498,7 @@ function renderPage() {
   listEl.innerHTML = filtered
     .map((t) => {
       const matchedGear = allGears.find((g) => String(g.id) === String(t.gearId));
-      const thumbUrl = matchedGear?.imageUrl || './assets/camera-sample.jpg';
+      const thumbUrl = matchedGear?.imageUrl || './assets/camera-sample.jpeg';
       const category = matchedGear?.category || 'Campus Equipment';
       const condition = matchedGear?.condition || 'Good';
 

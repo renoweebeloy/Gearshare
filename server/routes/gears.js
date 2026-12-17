@@ -22,7 +22,7 @@ const SEED_GEARS = [
     condition: 'Like New',
     availableFrom: '2026-12-16',
     description: 'Includes kit lens, 2 batteries, and 64GB SD card.',
-    imageUrl: './assets/camera-sample.jpg',
+    imageUrl: './assets/camera-sample.jpeg',
     ownerId: 2,
     ownerName: 'Alice Santos',
     status: 'Available',
@@ -100,7 +100,7 @@ const normalizeGear = (row) => ({
   condition: row.condition,
   availableFrom: row.availableFrom ?? row.available_from,
   description: row.description ?? '',
-  imageUrl: row.imageUrl || row.image_url || './assets/camera-sample.jpg',
+  imageUrl: row.imageUrl || row.image_url || './assets/camera-sample.jpeg',
   ownerId: row.ownerId ?? row.owner_id,
   ownerName: row.ownerName ?? row.owner_name ?? 'Owner',
   status: row.status || 'Available',
@@ -163,7 +163,7 @@ router.post('/', requireAuth, async (req, res, next) => {
     }
 
     const clean = validateGearInput(req.body);
-    const imageUrl = String(req.body?.imageUrl || '').trim() || './assets/camera-sample.jpg';
+    const imageUrl = String(req.body?.imageUrl || '').trim() || './assets/camera-sample.jpeg';
     const gears = await getGears();
 
     const created = normalizeGear({

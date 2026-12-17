@@ -32,7 +32,7 @@ class GearDetailView extends View {
         const isNew = !item;
         const categories = ['Camera & Video', 'Audio & Lighting', 'Academic & Lab', 'Sports & Outdoor'];
         const conditions = ['Like New', 'Good', 'Fair'];
-        const defaultImg = item?.imageUrl || './assets/camera-sample.jpg';
+        const defaultImg = item?.imageUrl || './assets/camera-sample.jpeg';
 
         return `
       <div class="panel-header">
@@ -124,7 +124,7 @@ class GearDetailView extends View {
           <img
             id="edit-image-preview"
             src="${defaultImg}"
-            onerror="this.onerror=null;this.src='./assets/camera-sample.jpg';"
+            onerror="this.onerror=null;this.src='./assets/camera-sample.jpeg';"
             alt="Equipment preview"
             class="detail-hero-img"
           />
@@ -138,7 +138,7 @@ class GearDetailView extends View {
               name="imageUrl"
               type="text"
               value="${defaultImg}"
-              placeholder="./assets/camera-sample.jpg or https://..."
+              placeholder="./assets/camera-sample.jpeg or https://..."
             />
           </div>
         </div>
@@ -180,8 +180,8 @@ class GearDetailView extends View {
 
       <h3 style="margin-top:0.4rem;">${gear.title}</h3>
       <img
-        src="${gear.imageUrl || './assets/camera-sample.jpg'}"
-        onerror="this.onerror=null;this.src='./assets/camera-sample.jpg';"
+        src="${gear.imageUrl || './assets/camera-sample.jpeg'}"
+        onerror="this.onerror=null;this.src='./assets/camera-sample.jpeg';"
         alt="${gear.title}"
         class="detail-hero-img"
       />
@@ -306,8 +306,8 @@ class GearDetailView extends View {
       <div class="error-slot" aria-live="polite"></div>
 
       <img
-        src="${gear.imageUrl || './assets/camera-sample.jpg'}"
-        onerror="this.onerror=null;this.src='./assets/camera-sample.jpg';"
+        src="${gear.imageUrl || './assets/camera-sample.jpeg'}"
+        onerror="this.onerror=null;this.src='./assets/camera-sample.jpeg';"
         alt="${gear.title}"
         class="detail-hero-img"
       />

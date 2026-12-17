@@ -35,8 +35,8 @@ class GearListView extends View {
             return `
               <article class="gear-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
                 <img
-                  src="${item.imageUrl || './assets/camera-sample.jpg'}"
-                  onerror="this.onerror=null;this.src='./assets/camera-sample.jpg';"
+                  src="${item.imageUrl || './assets/camera-sample.jpeg'}"
+                  onerror="this.onerror=null;this.src='./assets/camera-sample.jpeg';"
                   alt="${item.title}"
                   class="gear-thumb"
                 />

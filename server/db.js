@@ -33,7 +33,7 @@ export async function getDb() {
       condition TEXT NOT NULL DEFAULT 'Good',
       available_from TEXT NOT NULL,
       description TEXT DEFAULT '',
-      image_url TEXT DEFAULT './assets/camera-sample.jpg',
+      image_url TEXT DEFAULT './assets/camera-sample.jpeg',
       owner_id INTEGER NOT NULL,
       status TEXT NOT NULL DEFAULT 'Available',
       renter_id INTEGER DEFAULT NULL,
