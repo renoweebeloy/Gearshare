@@ -4,6 +4,8 @@ const SEEN_TOASTS_KEY = 'gearshare_seen_notifs_v1';
 let selectGearCallback = null;
 let dataChangedCallback = null;
 let pollTimer = null;
+let isPolling = false;
+let latestTransactions = [];
 
 function getSeenToastIds() {
   try {
@@ -24,7 +26,9 @@ function saveSeenToastIds(set) {
 
 function formatTimeAgo(isoString) {
   if (!isoString) return 'Just now';
-  const diffSec = Math.max(1, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000));
+  const ts = new Date(isoString).getTime();
+  if (Number.isNaN(ts)) return 'Just now';
+  const diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
   if (diffSec < 60) return 'Just now';
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `${diffMin}m ago`;
@@ -32,6 +36,28 @@ function formatTimeAgo(isoString) {
   if (diffHr < 24) return `${diffHr}h ago`;
   const diffDay = Math.floor(diffHr / 24);
   return `${diffDay}d ago`;
+}
+
+function getActiveTransactions() {
+  if (Array.isArray(model.state.transactions)) {
+    return model.state.transactions;
+  }
+  return latestTransactions;
+}
+
+async function refreshTransactions() {
+  if (typeof model.loadRentalTransactions !== 'function') {
+    return getActiveTransactions();
+  }
+
+  try {
+    const rows = await model.loadRentalTransactions();
+    latestTransactions = Array.isArray(rows) ? rows : [];
+    return latestTransactions;
+  } catch (err) {
+    console.warn('Skipped transactions refresh:', err.message);
+    return getActiveTransactions();
+  }
 }
 
 function ensureHeaderButtons() {
@@ -151,6 +177,34 @@ function ensureHeaderButtons() {
   return { reqWrap, bellWrap };
 }
 
+function updateRequestsBadge() {
+  const reqWrap = document.querySelector('#requests-nav-wrap');
+  const user = model.state.currentUser;
+  if (!reqWrap || !user) return;
+
+  const isOwner = user.role === 'owner';
+  const reqLabel = reqWrap.querySelector('#nav-requests-label');
+  const reqBadge = reqWrap.querySelector('#nav-requests-badge');
+  if (reqLabel) {
+    reqLabel.textContent = isOwner ? 'Rental Requests' : 'My Requests';
+  }
+
+  const relevantTxns = getActiveTransactions().filter((t) =>
+    isOwner ? String(t.ownerId) === String(user.id) : String(t.renterId) === String(user.id)
+  );
+  const pendingCount = relevantTxns.filter((t) => t.status === 'Pending').length;
+  const totalCount = isOwner ? pendingCount : relevantTxns.length;
+
+  if (reqBadge) {
+    if (totalCount > 0) {
+      reqBadge.textContent = totalCount > 9 ? '9+' : String(totalCount);
+      reqBadge.style.display = 'inline-block';
+    } else {
+      reqBadge.style.display = 'none';
+    }
+  }
+}
+
 function showPopupToast(notif) {
   let container = document.querySelector('#notif-toast-container');
   if (!container) {
@@ -212,28 +266,7 @@ export async function syncNotificationsUI({ showToasts = true } = {}) {
 
   reqWrap.style.display = 'inline-flex';
   bellWrap.style.display = 'inline-flex';
-
-  const isOwner = user.role === 'owner';
-  const reqLabel = reqWrap.querySelector('#nav-requests-label');
-  const reqBadge = reqWrap.querySelector('#nav-requests-badge');
-  if (reqLabel) {
-    reqLabel.textContent = isOwner ? 'Rental Requests' : 'My Requests';
-  }
-
-  const relevantTxns = (model.state.transactions || []).filter((t) =>
-    isOwner ? String(t.ownerId) === String(user.id) : String(t.renterId) === String(user.id)
-  );
-  const pendingCount = relevantTxns.filter((t) => t.status === 'Pending').length;
-  const totalCount = isOwner ? pendingCount : relevantTxns.length;
-
-  if (reqBadge) {
-    if (totalCount > 0) {
-      reqBadge.textContent = totalCount > 9 ? '9+' : String(totalCount);
-      reqBadge.style.display = 'inline-block';
-    } else {
-      reqBadge.style.display = 'none';
-    }
-  }
+  updateRequestsBadge();
 
   let items = [];
   try {
@@ -309,21 +342,35 @@ export async function syncNotificationsUI({ showToasts = true } = {}) {
   }
 }
 
-
 export function initNotifications({ onSelectGear, onDataChanged } = {}) {
   selectGearCallback = onSelectGear || null;
   dataChangedCallback = onDataChanged || null;
   ensureHeaderButtons();
-  syncNotificationsUI({ showToasts: true });
+
+  if (model.state.currentUser) {
+    Promise.allSettled([
+      refreshTransactions(),
+      syncNotificationsUI({ showToasts: true })
+    ]).then(() => updateRequestsBadge());
+  } else {
+    syncNotificationsUI({ showToasts: false });
+  }
 
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
-    if (model.state.currentUser) {
-      await model.loadRentalTransactions();
-      await syncNotificationsUI({ showToasts: true });
+    if (isPolling || !model.state.currentUser) return;
+    isPolling = true;
+    try {
+      await Promise.allSettled([
+        refreshTransactions(),
+        syncNotificationsUI({ showToasts: true })
+      ]);
+      updateRequestsBadge();
       if (typeof dataChangedCallback === 'function') {
-        dataChangedCallback();
+        await dataChangedCallback();
       }
+    } finally {
+      isPolling = false;
     }
-  }, 5000);
+  }, 12000);
 }
